@@ -27,6 +27,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: nuget
     permissions:
       contents: write # create the tagged GitHub release
       id-token: write # request the GitHub OIDC token that NuGet Trusted Publishing exchanges for a short-lived key
