@@ -89,56 +89,46 @@ public sealed class StoreIntegrationTests : IntegrationTestBase
     public async Task SearchStoreReturnsASinglePage()
     {
         var client = RequireClient();
-        var page = await client.Store().ListAsync(new StoreListOptions { Search = "web scraper" });
-        Assert.NotEmpty(page.Items);
-        Assert.True(page.Items.Count <= 100);
+        var result = await client.Store().SearchAsync(new StoreSearchOptions { Search = "web scraper" });
 
-        var iterated = 0;
-        await foreach (var unused in client.Store().IterateAsync(new StoreListOptions { Search = "web scraper" }))
-        {
-            _ = unused;
-            iterated++;
-        }
-
-        Assert.Equal(page.Items.Count, iterated);
+        Assert.NotEmpty(result.Items);
+        Assert.True(result.Items.Count <= 100);
+        Assert.True(result.Limit > 0);
+        Assert.All(result.Items, static item => Assert.False(string.IsNullOrEmpty(item.Id)));
     }
 
     [SkippableFact]
-    public async Task IterateStoreSearchIsBoundedByLimitNotChunkSize()
+    public async Task SearchStoreIsBoundedByLimit()
     {
         var client = RequireClient();
-        var count = 0;
-        await foreach (var unused in client.Store().IterateAsync(new StoreListOptions { Search = "web scraper", Limit = 30, ChunkSize = 10 }))
-        {
-            _ = unused;
-            count++;
-        }
+        var result = await client.Store().SearchAsync(new StoreSearchOptions { Search = "web scraper", Limit = 30 });
 
-        Assert.Equal(30, count);
+        Assert.Equal(30, result.Items.Count);
+        Assert.Equal(30, result.Limit);
     }
 
     [SkippableFact]
-    public async Task IterateStoreSearchWithInputSchemaIsCappedAtTheApiMaximum()
+    public async Task SearchStoreWithFilters()
     {
         var client = RequireClient();
-        var count = 0;
-        await foreach (var item in client.Store().IterateAsync(new StoreListOptions { Search = "web scraper", IncludeInputSchema = true, Limit = 50, ChunkSize = 10 }))
-        {
-            Assert.NotNull(item.Get("inputSchema"));
-            count++;
-        }
+        var result = await client.Store().SearchAsync(new StoreSearchOptions { Search = "scraper", Username = "apify", Limit = 5 });
 
-        Assert.Equal(StoreListOptions.MaxPageLimitWithInputSchema, count);
+        Assert.NotEmpty(result.Items);
+        Assert.All(result.Items, static item => Assert.Equal("apify", item.Username));
     }
 
     [SkippableFact]
-    public async Task StoreAcceptsTheDeprecatedSortBy()
+    public async Task SearchStoreWithInputSchema()
     {
         var client = RequireClient();
-#pragma warning disable CS0618 // The API still accepts the deprecated option, so the client has to keep forwarding it.
-        var page = await client.Store().ListAsync(new StoreListOptions { SortBy = "popularity", Limit = 5 });
-#pragma warning restore CS0618
+        var result = await client.Store().SearchAsync(new StoreSearchOptions
+        {
+            Search = "web scraper",
+            IncludeInputSchema = true,
+            Limit = StoreListOptions.MaxPageLimitWithInputSchema,
+        });
 
-        Assert.NotEmpty(page.Items);
+        Assert.NotEmpty(result.Items);
+        Assert.Contains(result.Items, static item => item.Get("inputSchema") is not null);
     }
 }

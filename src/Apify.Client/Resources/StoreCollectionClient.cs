@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Apify.Client.Internal;
@@ -9,7 +8,7 @@ using Apify.Client.Options;
 
 namespace Apify.Client.Resources;
 
-/// <summary>A client for browsing the Apify Store (<c>GET /v2/store</c>).</summary>
+/// <summary>A client for browsing and searching the Apify Store (<c>GET /v2/store</c>).</summary>
 public sealed class StoreCollectionClient
 {
     private readonly ResourceContext _ctx;
@@ -19,7 +18,7 @@ public sealed class StoreCollectionClient
         _ctx = ResourceContext.Collection(http, baseUrl, "store");
     }
 
-    /// <summary>Returns a single page of Store Actors matching the options.</summary>
+    /// <summary>Returns a single page of Store Actors in Store order matching the options. To search by text, use <see cref="SearchAsync"/>.</summary>
     /// <param name="options">Optional listing filters and pagination.</param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     public Task<PaginationList<ActorStoreListItem>> ListAsync(StoreListOptions? options = null, CancellationToken cancellationToken = default)
@@ -32,48 +31,40 @@ public sealed class StoreCollectionClient
     /// <summary>Lazily iterates the Store Actors matching the options across pages, fetching each page on demand.</summary>
     /// <param name="options">
     /// Optional listing filters. <c>Offset</c> and <c>Limit</c> bound where iteration starts and the total number of Actors,
-    /// and <c>ChunkSize</c> sets the page size (at most 10 with <c>IncludeInputSchema</c>). With <c>Search</c> the API
-    /// returns a single page of at most 100 Actors and ignores <c>Offset</c>, so the iteration makes one request that
-    /// <c>Limit</c> bounds (at most 10 with <c>IncludeInputSchema</c>). <c>ChunkSize</c> is not used, but must still be
-    /// positive if set.
+    /// and <c>ChunkSize</c> sets the page size (at most 10 with <c>IncludeInputSchema</c>).
     /// </param>
     /// <param name="cancellationToken">A token to cancel the iteration.</param>
     public IAsyncEnumerable<ActorStoreListItem> IterateAsync(StoreListOptions? options = null, CancellationToken cancellationToken = default)
     {
         options ??= new StoreListOptions();
-        if (!string.IsNullOrEmpty(options.Search))
-        {
-            return IterateSearchResultsAsync(options, cancellationToken);
-        }
-
         var q = new QueryParams();
         options.AppendTo(q);
         return _ctx.IterateListAsync("", q, options.Offset ?? 0, options.Limit, options.IterationChunkSize(), static d => new ActorStoreListItem(d), RequestTier.Medium, cancellationToken);
     }
 
     /// <summary>
-    /// Yields the single page of at most 100 Actors that the API returns for a search. The API ignores <c>offset</c> for a
-    /// search and answers every page request with the same top results, so paging would repeat them. The request's limit is
-    /// <c>Limit</c>, capped at the API's maximum while the input schema is included, and <c>ChunkSize</c> is not used.
+    /// Searches the Store and returns the Actors that match the query best, ordered by relevance. The API answers a search with
+    /// a single page of at most 100 Actors, with no next page and no total, so a result holding as many Actors as
+    /// <see cref="StoreSearchResult.Limit"/> can be cut off. Narrow the query or use the filters. To go through the whole Store,
+    /// use <see cref="IterateAsync"/>.
     /// </summary>
-    private async IAsyncEnumerable<ActorStoreListItem> IterateSearchResultsAsync(StoreListOptions options, [EnumeratorCancellation] CancellationToken cancellationToken)
+    /// <param name="options">The query, the filters, and the number of results. <c>Search</c> is required.</param>
+    /// <param name="cancellationToken">A token to cancel the request.</param>
+    /// <exception cref="ArgumentException"><c>Search</c> is missing or empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><c>Limit</c> is zero or negative.</exception>
+    public async Task<StoreSearchResult> SearchAsync(StoreSearchOptions options, CancellationToken cancellationToken = default)
     {
-        PageSizing.ValidateChunkSize(options.ChunkSize, "ChunkSize");
-        ArgumentOutOfRangeException.ThrowIfNegative(options.Limit ?? 0, "Limit");
-        var q = new QueryParams();
-        options.AppendTo(q);
-        q.Remove("offset").Remove("limit");
-        var limit = PageSizing.MinForLimit(options.Limit, options.IncludeInputSchema is true ? StoreListOptions.MaxPageLimitWithInputSchema : null);
-        if (limit is not null)
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentException.ThrowIfNullOrEmpty(options.Search, "Search");
+        if (options.Limit is <= 0)
         {
-            q.Set("limit", limit.Value);
+            throw new ArgumentOutOfRangeException(nameof(options), options.Limit, "Limit must be positive.");
         }
 
-        var page = await _ctx.ListResourceAsync("", q, static d => new ActorStoreListItem(d), RequestTier.Medium, cancellationToken).ConfigureAwait(false);
-        foreach (var item in page.Items)
-        {
-            yield return item;
-        }
+        var q = new QueryParams();
+        options.AppendTo(q);
+        var response = await _ctx.GetResourceRequiredAsync("", q, RequestTier.Medium, cancellationToken).ConfigureAwait(false);
+        return StoreSearchResult.FromData(response);
     }
 
     /// <summary>

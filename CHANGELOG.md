@@ -2,11 +2,13 @@
 
 ## 0.11.0
 
-- Synced with the current Apify OpenAPI specification: regenerated the embedded response schemas (more nullable
-  fields, reduced `stats` of a Store Actor).
+- Updated to the Apify OpenAPI specification `v2-2026-12-02T102104Z`: regenerated the embedded
+  response schemas (more nullable fields, reduced `stats` of a Store Actor).
 - Added `ActorStoreListItem.UserFullName`, `Description`, `Categories`, `IsVerified`, and `Stats`.
-- Marked `StoreListOptions.SortBy` as `[Obsolete]`, because the API ignores it.
-- `StoreCollectionClient.IterateAsync` with `Search` makes one request, as the API ignores `offset` for a search.
+- Added `StoreCollectionClient.SearchAsync`, `StoreSearchOptions`, and `StoreSearchResult` for the Store search, which
+  the API answers with one page of at most 100 Actors and cannot be paged.
+- **Breaking:** removed `StoreListOptions.Search` (use `SearchAsync`), `SortBy` (the API ignores it), and
+  `AllowsAgenticUsers` (no longer in the specification). `IterateAsync` no longer searches.
 - `ActorVersionCollectionClient.CreateAsync` and `ActorVersionClient.UpdateAsync` use the `Long` timeout tier.
 
 ## 0.10.1
