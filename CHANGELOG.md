@@ -11,7 +11,9 @@
 - **Breaking:** removed `StoreListOptions.Search` (use `SearchAsync`) and `AllowsAgenticUsers` (no longer in the
   specification). `IterateAsync` no longer searches.
 - Added `RunClient.GetStreamedLog(toLog, since)` and `StreamedLog.LastRedirectedAt`. A log stream that breaks off
-  while the run goes on is reopened, and the redirection continues after the last redirected message.
+  while the run goes on is reopened, and the redirection continues after the last redirected message. An error the
+  redirection cannot recover from now ends it with a warning on the standard error output instead of failing
+  `StreamedLog.StopAsync` and `CallAsync`.
 - Documented that a signed public URL of a dataset or key list grants read access to all of it, and that its options
   only set the default shape of the response.
 - `ActorVersionCollectionClient.CreateAsync` and `ActorVersionClient.UpdateAsync` use the `Long` timeout tier.

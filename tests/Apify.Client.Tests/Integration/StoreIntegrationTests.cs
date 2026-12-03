@@ -51,7 +51,7 @@ public sealed class StoreIntegrationTests : IntegrationTestBase
     public async Task ListStoreWithInputSchema()
     {
         var client = RequireClient();
-        var page = await client.Store().ListAsync(new StoreListOptions { IncludeInputSchema = true, Limit = StoreListOptions.MaxPageLimitWithInputSchema });
+        var page = await client.Store().ListAsync(new StoreListOptions { IncludeInputSchema = true, Limit = StoreFilterOptions.MaxPageLimitWithInputSchema });
 
         Assert.NotEmpty(page.Items);
         Assert.Contains(page.Items, static item => item.Get("inputSchema") is not null);

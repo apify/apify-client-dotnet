@@ -173,6 +173,17 @@ public sealed class StreamedLogTests
     private const int PollAttempts = 400;
     private const int PollDelayMillis = 10;
 
+    private static async Task WaitForCallsAsync(MockTransport transport, int expectedCalls)
+    {
+        // A reopen follows a one-second pause, so wait for the request and then give the redirection a moment to finish.
+        for (var i = 0; i < PollAttempts && transport.CallCount < expectedCalls; i++)
+        {
+            await Task.Delay(PollDelayMillis * 10);
+        }
+
+        await Task.Delay(PollDelayMillis * 5);
+    }
+
     private static async Task<StreamedLog> StartAsync(MockTransport transport, List<string> messages, int expectedCount, DateTimeOffset? since = null)
     {
         var streamedLog = Client(transport).Run("run1").GetStreamedLog(
@@ -286,8 +297,7 @@ public sealed class StreamedLogTests
 
         var messages = new List<string>();
         var streamedLog = await StartAsync(transport, messages, expectedCount: 1);
-        // The reopen follows a one-second pause.
-        await Task.Delay(1500);
+        await WaitForCallsAsync(transport, 2);
         await streamedLog.StopAsync();
 
         Assert.Equal(new[] { "2024-01-02T03:04:05.678Z first message" }, messages);
@@ -304,10 +314,51 @@ public sealed class StreamedLogTests
 
         var messages = new List<string>();
         var streamedLog = await StartAsync(transport, messages, expectedCount: 2);
-        await Task.Delay(1500);
+        await WaitForCallsAsync(transport, 2);
         await streamedLog.StopAsync();
 
-        Assert.Equal(2, messages.Count);
+        Assert.Equal(new[] { "2024-01-02T03:04:05.678Z first message", "2024-01-02T03:04:06.789Z second" }, messages);
         Assert.Equal(2, transport.CallCount);
+    }
+
+    [Fact]
+    public async Task ASinkThatAlwaysThrowsDoesNotFailStop()
+    {
+        var transport = new MockTransport().QueueResponse(200, LogBody);
+
+        var calls = 0;
+        var streamedLog = Client(transport).Run("run1").GetStreamedLog(_ => throw new InvalidOperationException("sink failed" + ++calls));
+        streamedLog.Start();
+        await Task.Delay(100);
+
+        await streamedLog.StopAsync();
+
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task ASinkThatThrowsOnceRedirectsNoMessageTwice()
+    {
+        var transport = new MockTransport().QueueResponse(200, LogBody);
+
+        var messages = new List<string>();
+        var failed = false;
+        var streamedLog = Client(transport).Run("run1").GetStreamedLog(
+            m =>
+            {
+                if (m.EndsWith("second message", StringComparison.Ordinal) && !failed)
+                {
+                    failed = true;
+                    throw new InvalidOperationException("sink failed");
+                }
+
+                messages.Add(m);
+            });
+        streamedLog.Start();
+        await Task.Delay(100);
+
+        await streamedLog.StopAsync();
+
+        Assert.Equal(new[] { "2024-01-02T03:04:05.678Z first message" }, messages);
     }
 }

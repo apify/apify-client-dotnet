@@ -79,8 +79,8 @@ public sealed class StreamedLog : IAsyncDisposable
     /// <summary>
     /// The timestamp of the last redirected log message, or <c>null</c> if nothing has been redirected yet. To continue the
     /// redirection after a restart, pass it as <c>since</c> to <see cref="RunClient.GetStreamedLog(Action{string}, DateTimeOffset?)"/>.
-    /// A message logged at that time again is redirected twice, and one millisecond later could skip messages that share
-    /// the millisecond and were not redirected yet.
+    /// Messages logged at exactly that time are redirected again, and passing one millisecond later could skip messages that
+    /// share that millisecond but were not redirected yet.
     /// </summary>
     public DateTimeOffset? LastRedirectedAt
     {
@@ -221,11 +221,22 @@ public sealed class StreamedLog : IAsyncDisposable
             // As in the reference client, a failure the redirection cannot recover from ends it without failing the caller,
             // because CallAsync stops the redirection after the run has finished.
             Console.Error.WriteLine("Log redirection stopped due to error: " + ex.Message);
+
+            // The error can come from the sink in the middle of a flush, which leaves the buffer as it was. Drop it, so the
+            // messages before the failing one are not redirected again below.
+            buffer.Clear();
         }
         finally
         {
             // Emit what is left: a message without a trailing newline, or the fallback fetched above.
-            FlushMessages(buffer, flushRemainder: true);
+            try
+            {
+                FlushMessages(buffer, flushRemainder: true);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Console.Error.WriteLine("Log redirection stopped due to error: " + ex.Message);
+            }
         }
     }
 

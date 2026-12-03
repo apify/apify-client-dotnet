@@ -230,9 +230,17 @@ public sealed class ClientOptionsAndStatsTests
     /// <summary>Answers by URL so the concurrent log stream and the run polling cannot race on a queue.</summary>
     private sealed class RoutingTransport : IHttpTransport
     {
+        /// <summary>Makes every log request fail like a dropped connection.</summary>
+        public bool FailLog { get; init; }
+
         public Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, TimeSpan timeout, bool streaming, CancellationToken cancellationToken)
         {
             var url = request.RequestUri!.AbsolutePath;
+            if (FailLog && url.EndsWith("/log", StringComparison.Ordinal))
+            {
+                throw new ApifyTransportException("mock connection failure", null, isTimeout: false);
+            }
+
             var body = url switch
             {
                 _ when url.EndsWith("/log", StringComparison.Ordinal) => "2024-01-02T03:04:05.678Z hello from the run\n",
@@ -261,5 +269,26 @@ public sealed class ClientOptionsAndStatsTests
         }
 
         Assert.Equal("my-actor runId:run1 -> 2024-01-02T03:04:05.678Z hello from the run\n", writer.ToString());
+    }
+
+    [Fact]
+    public async Task CallAsyncReturnsTheRunWhenTheLogStreamFails()
+    {
+        var client = new ApifyClient(new ApifyClientOptions { Token = "t", MinDelayBetweenRetriesMillis = 1, HttpTransport = new RoutingTransport { FailLog = true } });
+        var original = Console.Error;
+        var warnings = new StringWriter();
+        Console.SetError(warnings);
+        try
+        {
+            var run = await client.Actor("a").CallAsync(log: static _ => { });
+
+            Assert.Equal("run1", run.Id);
+        }
+        finally
+        {
+            Console.SetError(original);
+        }
+
+        Assert.Contains("Log redirection stopped due to error", warnings.ToString(), StringComparison.Ordinal);
     }
 }
