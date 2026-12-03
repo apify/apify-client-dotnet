@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using Xunit;
 
 namespace Apify.Client.Tests.Unit;
 
 [Trait("Category", "Unit")]
+[Collection(ProcessConsoleTests.Name)]
 public sealed class StreamedLogTests
 {
     private const string LogBody =
@@ -328,7 +330,7 @@ public sealed class StreamedLogTests
 
         var calls = 0;
         var original = Console.Error;
-        var warnings = new System.IO.StringWriter();
+        var warnings = new StringWriter();
         Console.SetError(warnings);
         try
         {

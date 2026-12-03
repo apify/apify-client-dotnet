@@ -13,7 +13,7 @@ using Xunit;
 namespace Apify.Client.Tests.Unit;
 
 /// <summary>
-/// Tests that swap the process-wide <see cref="Console.Out"/> run alone: xUnit runs a collection that disables
+/// Tests that swap the process-wide <see cref="Console.Out"/> or <see cref="Console.Error"/> run alone: xUnit runs a collection that disables
 /// parallelization after all the parallel ones have finished, so no other test writes to the captured writer.
 /// </summary>
 [CollectionDefinition(Name, DisableParallelization = true)]
