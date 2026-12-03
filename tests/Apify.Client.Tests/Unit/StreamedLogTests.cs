@@ -327,13 +327,24 @@ public sealed class StreamedLogTests
         var transport = new MockTransport().QueueResponse(200, LogBody);
 
         var calls = 0;
-        var streamedLog = Client(transport).Run("run1").GetStreamedLog(_ => throw new InvalidOperationException("sink failed" + ++calls));
-        streamedLog.Start();
-        await Task.Delay(100);
+        var original = Console.Error;
+        var warnings = new System.IO.StringWriter();
+        Console.SetError(warnings);
+        try
+        {
+            var streamedLog = Client(transport).Run("run1").GetStreamedLog(_ => throw new InvalidOperationException("sink failed" + ++calls));
+            streamedLog.Start();
+            await Task.Delay(100);
 
-        await streamedLog.StopAsync();
+            await streamedLog.StopAsync();
+        }
+        finally
+        {
+            Console.SetError(original);
+        }
 
         Assert.Equal(1, calls);
+        Assert.Contains("Log redirection stopped due to error: sink failed1", warnings.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

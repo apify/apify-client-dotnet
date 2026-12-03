@@ -220,10 +220,10 @@ public sealed class StreamedLog : IAsyncDisposable
         {
             // As in the reference client, a failure the redirection cannot recover from ends it without failing the caller,
             // because CallAsync stops the redirection after the run has finished.
-            Console.Error.WriteLine("Log redirection stopped due to error: " + ex.Message);
+            WarnRedirectionStopped(ex);
 
-            // The error can come from the sink in the middle of a flush, which leaves the buffer as it was. Drop it, so the
-            // messages before the failing one are not redirected again below.
+            // Nothing in the buffer is worth redirecting after an unrecoverable error, and when the sink failed in the middle of
+            // a flush the buffer still holds the messages before the failing one, which the flush below would repeat.
             buffer.Clear();
         }
         finally
@@ -235,10 +235,13 @@ public sealed class StreamedLog : IAsyncDisposable
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                Console.Error.WriteLine("Log redirection stopped due to error: " + ex.Message);
+                WarnRedirectionStopped(ex);
             }
         }
     }
+
+    private static void WarnRedirectionStopped(Exception ex)
+        => Console.Error.WriteLine("Log redirection stopped due to error: " + ex.Message);
 
     /// <summary>
     /// Redirects one log stream until it ends. Returns whether it broke off and has to be opened again. A reopened stream

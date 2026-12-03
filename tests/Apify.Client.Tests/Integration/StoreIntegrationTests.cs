@@ -125,7 +125,7 @@ public sealed class StoreIntegrationTests : IntegrationTestBase
         {
             Search = "web scraper",
             IncludeInputSchema = true,
-            Limit = StoreListOptions.MaxPageLimitWithInputSchema,
+            Limit = StoreFilterOptions.MaxPageLimitWithInputSchema,
         });
 
         Assert.NotEmpty(result.Items);

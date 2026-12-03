@@ -274,7 +274,7 @@ public sealed class ClientOptionsAndStatsTests
     [Fact]
     public async Task CallAsyncReturnsTheRunWhenTheLogStreamFails()
     {
-        var client = new ApifyClient(new ApifyClientOptions { Token = "t", MinDelayBetweenRetriesMillis = 1, HttpTransport = new RoutingTransport { FailLog = true } });
+        var client = new ApifyClient(new ApifyClientOptions { Token = "t", HttpTransport = new RoutingTransport { FailLog = true } });
         var original = Console.Error;
         var warnings = new StringWriter();
         Console.SetError(warnings);
