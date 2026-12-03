@@ -12,23 +12,20 @@ public sealed class StoreListOptions : StoreFilterOptions
     // Backs the deprecated SortBy, which AppendTo still sends because the API accepts it for backward compatibility.
     private readonly string? _sortBy;
 
-    /// <summary>The API's maximum page size while <see cref="StoreFilterOptions.IncludeInputSchema"/> is set.</summary>
-    public const int MaxPageLimitWithInputSchema = 10;
-
     /// <summary>Number of Actors to skip.</summary>
     public int? Offset { get; init; }
 
     /// <summary>
     /// Maximum number of Actors to return (when iterating, in total across all pages). The API's default and maximum page
     /// size is 1000, and it reduces a larger value to that. With <see cref="StoreFilterOptions.IncludeInputSchema"/> the API
-    /// rejects a value above <see cref="MaxPageLimitWithInputSchema"/>.
+    /// rejects a value above <see cref="StoreFilterOptions.MaxPageLimitWithInputSchema"/>.
     /// </summary>
     public int? Limit { get; init; }
 
     /// <summary>
     /// Maximum items requested per API call when iterating, which must be positive. It sizes the pages and is never sent to
     /// the API; the page size is the smaller of this and the remaining <c>Limit</c>. Defaults to the API's page size, and
-    /// iteration requests pages of at most <see cref="MaxPageLimitWithInputSchema"/> while the input schema is included.
+    /// iteration requests pages of at most <see cref="StoreFilterOptions.MaxPageLimitWithInputSchema"/> while the input schema is included.
     /// </summary>
     public int? ChunkSize { get; init; }
 

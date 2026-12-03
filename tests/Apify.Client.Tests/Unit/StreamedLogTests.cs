@@ -170,7 +170,10 @@ public sealed class StreamedLogTests
         Assert.Equal(2, transport.CallCount);
     }
 
-    private static async Task<StreamedLog> StartAsync(MockTransport transport, List<string> messages, DateTimeOffset? since = null)
+    private const int PollAttempts = 400;
+    private const int PollDelayMillis = 10;
+
+    private static async Task<StreamedLog> StartAsync(MockTransport transport, List<string> messages, int expectedCount, DateTimeOffset? since = null)
     {
         var streamedLog = Client(transport).Run("run1").GetStreamedLog(
             m =>
@@ -182,12 +185,12 @@ public sealed class StreamedLogTests
             },
             since);
         streamedLog.Start();
-        for (var i = 0; i < 400; i++)
+        for (var i = 0; i < PollAttempts; i++)
         {
-            await Task.Delay(10);
+            await Task.Delay(PollDelayMillis);
             lock (messages)
             {
-                if (messages.Count >= 4)
+                if (messages.Count >= expectedCount)
                 {
                     break;
                 }
@@ -210,7 +213,7 @@ public sealed class StreamedLogTests
             .QueueResponse(200, LogBody + "2024-01-02T03:04:08.900Z fourth message\n");
 
         var messages = new List<string>();
-        var streamedLog = await StartAsync(transport, messages);
+        var streamedLog = await StartAsync(transport, messages, expectedCount: 4);
         await streamedLog.StopAsync();
 
         Assert.Equal(
@@ -242,7 +245,7 @@ public sealed class StreamedLogTests
                 "2024-01-02T03:04:07.890Z third\n");
 
         var messages = new List<string>();
-        var streamedLog = await StartAsync(transport, messages);
+        var streamedLog = await StartAsync(transport, messages, expectedCount: 4);
         await streamedLog.StopAsync();
 
         Assert.Equal(4, messages.Count);
@@ -255,23 +258,7 @@ public sealed class StreamedLogTests
         var transport = new MockTransport().QueueResponse(200, LogBody);
 
         var messages = new List<string>();
-        var streamedLog = Client(transport).Run("run1").GetStreamedLog(
-            m =>
-            {
-                lock (messages)
-                {
-                    messages.Add(m);
-                }
-            },
-            new DateTimeOffset(2024, 1, 2, 3, 4, 6, 789, TimeSpan.Zero));
-        Assert.Null(streamedLog.LastRedirectedAt);
-
-        streamedLog.Start();
-        for (var i = 0; i < 200 && messages.Count < 2; i++)
-        {
-            await Task.Delay(5);
-        }
-
+        var streamedLog = await StartAsync(transport, messages, expectedCount: 2, since: new DateTimeOffset(2024, 1, 2, 3, 4, 6, 789, TimeSpan.Zero));
         await streamedLog.StopAsync();
 
         Assert.Equal(new[] { "2024-01-02T03:04:06.789Z second message", "2024-01-02T03:04:07.890Z third message" }, messages);
@@ -279,15 +266,48 @@ public sealed class StreamedLogTests
     }
 
     [Fact]
-    public async Task AStreamThatBreaksOffBeforeAnyDataIsNotReopenedAsABrokenStream()
+    public async Task AStreamThatBreaksOffBeforeAnyDataEndsTheRedirectionWithoutFailingStop()
     {
-        // No data was received, so this is not a stream cut off mid-run: the error surfaces when stopping.
         var transport = new MockTransport().QueueStreamBrokenAfter(string.Empty);
 
         var streamedLog = Client(transport).Run("run1").GetStreamedLog(_ => { });
         streamedLog.Start();
         await Task.Delay(100);
 
-        await Assert.ThrowsAnyAsync<System.IO.IOException>(() => streamedLog.StopAsync());
+        await streamedLog.StopAsync();
+    }
+
+    [Fact]
+    public async Task AFailedReopenEndsTheRedirectionWithoutFailingStop()
+    {
+        var transport = new MockTransport()
+            .QueueStreamBrokenAfter("2024-01-02T03:04:05.678Z first message\n2024-01-02T03:04:06.789Z second")
+            .QueueError();
+
+        var messages = new List<string>();
+        var streamedLog = await StartAsync(transport, messages, expectedCount: 1);
+        // The reopen follows a one-second pause.
+        await Task.Delay(1500);
+        await streamedLog.StopAsync();
+
+        Assert.Equal(new[] { "2024-01-02T03:04:05.678Z first message" }, messages);
+        Assert.Equal(2, transport.CallCount);
+    }
+
+    [Fact]
+    public async Task AReopenedStreamThatBreaksOffBeforeCatchingUpEndsTheRedirectionWithoutFailingStop()
+    {
+        var transport = new MockTransport()
+            .QueueStreamBrokenAfter("2024-01-02T03:04:05.678Z first message\n2024-01-02T03:04:06.789Z second\n2024-01-02T03:04:07.890Z third")
+            .QueueStreamBrokenAfter("2024-01-02T03:04:05.678Z first message\n")
+            .QueueResponse(200, LogBody);
+
+        var messages = new List<string>();
+        var streamedLog = await StartAsync(transport, messages, expectedCount: 2);
+        await Task.Delay(1500);
+        await streamedLog.StopAsync();
+
+        Assert.Equal(2, messages.Count);
+        Assert.Equal(2, transport.CallCount);
     }
 }

@@ -15,7 +15,7 @@ public sealed class StoreSearchOptions : StoreFilterOptions
     /// <summary>
     /// Maximum number of Actors to return, which must be positive. The API's default and maximum is 100, and it reduces a
     /// larger value to that. While <see cref="StoreFilterOptions.IncludeInputSchema"/> is set, the API rejects a value above
-    /// <see cref="StoreListOptions.MaxPageLimitWithInputSchema"/> with a <c>400</c> error.
+    /// <see cref="StoreFilterOptions.MaxPageLimitWithInputSchema"/> with a <c>400</c> error.
     /// </summary>
     public int? Limit { get; init; }
 

@@ -19,7 +19,8 @@ namespace Apify.Client;
 /// <remarks>
 /// Each callback argument is one complete, trimmed message. Redirection runs on a background task started by
 /// <see cref="Start"/> and drained by <see cref="StopAsync"/> or disposal. A log stream that breaks off while the run
-/// goes on is reopened, and the redirection continues after <see cref="LastRedirectedAt"/>.
+/// goes on is reopened, and the redirection continues after <see cref="LastRedirectedAt"/>. An error the redirection cannot
+/// recover from ends it with a warning on the standard error output and does not fail the caller.
 /// </remarks>
 public sealed class StreamedLog : IAsyncDisposable
 {
@@ -77,7 +78,9 @@ public sealed class StreamedLog : IAsyncDisposable
 
     /// <summary>
     /// The timestamp of the last redirected log message, or <c>null</c> if nothing has been redirected yet. To continue the
-    /// redirection after a restart, pass this plus one millisecond as <c>since</c> to <see cref="RunClient.GetStreamedLog(Action{string}, DateTimeOffset?)"/>.
+    /// redirection after a restart, pass it as <c>since</c> to <see cref="RunClient.GetStreamedLog(Action{string}, DateTimeOffset?)"/>.
+    /// A message logged at that time again is redirected twice, and one millisecond later could skip messages that share
+    /// the millisecond and were not redirected yet.
     /// </summary>
     public DateTimeOffset? LastRedirectedAt
     {
@@ -213,6 +216,12 @@ public sealed class StreamedLog : IAsyncDisposable
                 // Leave the buffer as it is; the log is not redirected for this stop.
             }
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // As in the reference client, a failure the redirection cannot recover from ends it without failing the caller,
+            // because CallAsync stops the redirection after the run has finished.
+            Console.Error.WriteLine("Log redirection stopped due to error: " + ex.Message);
+        }
         finally
         {
             // Emit what is left: a message without a trailing newline, or the fallback fetched above.
@@ -245,8 +254,8 @@ public sealed class StreamedLog : IAsyncDisposable
             // A transport failure after data means the connection was cut, not that the log ended.
             if (!ReplayCaughtUp())
             {
-                // The reopened stream broke off again before it reached the last redirected message, so reopening it would
-                // make no progress.
+                // The reopened stream broke off again before it got as far as the stream before it. Reopening it again could
+                // replay the same part forever, so redirection ends with the warning of StreamLogAsync.
                 throw;
             }
 

@@ -44,10 +44,15 @@ collections, not by task runs).
   end. `fromStart: false` skips messages older than the helper's creation.
 - `GetStreamedLog(Action<string> toLog, DateTimeOffset? since)` → `StreamedLog`: redirects only the messages logged at
   `since` or later (`null` redirects the whole log). `StreamedLog.LastRedirectedAt` is the timestamp of the last
-  redirected message. To continue the redirection after a restart, save it and pass it plus one millisecond as
-  `since`. A log stream that breaks off while the run goes on is reopened after a one-second pause, and the messages
-  already redirected are skipped. The reopened stream downloads the whole log again, because the API cannot start
-  from a given point.
+  redirected message. To continue the redirection after a restart, save it and pass it as `since`: a message logged at
+  that time again is redirected twice, and passing one millisecond later could skip messages that share the
+  millisecond and were not redirected yet.
+
+With either overload, and with the `log` argument of `CallAsync`, a log stream that breaks off while the run goes
+on is reopened after a one-second pause, and the messages already redirected are skipped. The reopened stream
+downloads the whole log again, because the API cannot start from a given point. An error the redirection cannot
+recover from, such as a failed reopen, ends it with a warning on the standard error output and does not fail the
+call.
 
 ### Option and charge types
 

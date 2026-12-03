@@ -56,7 +56,10 @@ public sealed class StoreCollectionClient
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrEmpty(options.Search, "Search");
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Limit ?? 1, "Limit");
+        if (options.Limit is { } limit)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit, "Limit");
+        }
 
         var q = new QueryParams();
         options.AppendTo(q);

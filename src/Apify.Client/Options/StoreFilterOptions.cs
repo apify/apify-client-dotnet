@@ -5,6 +5,9 @@ namespace Apify.Client.Options;
 /// <summary>The filters that <see cref="StoreListOptions"/> and <see cref="StoreSearchOptions"/> share.</summary>
 public abstract class StoreFilterOptions
 {
+    /// <summary>The API's maximum <c>limit</c> while <see cref="IncludeInputSchema"/> is set.</summary>
+    public const int MaxPageLimitWithInputSchema = 10;
+
     // Only the two options classes of this assembly derive from it.
     internal StoreFilterOptions()
     {
@@ -30,7 +33,7 @@ public abstract class StoreFilterOptions
 
     /// <summary>
     /// Include each Actor's <c>inputSchema</c>, a compact form of the input schema of its default build (property types and
-    /// required properties). The API rejects a <c>limit</c> above <see cref="StoreListOptions.MaxPageLimitWithInputSchema"/>
+    /// required properties). The API rejects a <c>limit</c> above <see cref="MaxPageLimitWithInputSchema"/>
     /// with a <c>400</c> error, so a call with a larger <c>Limit</c> fails.
     /// </summary>
     public bool? IncludeInputSchema { get; init; }
