@@ -167,6 +167,18 @@ public sealed class ChunkSizeTests
     }
 
     [Fact]
+    public async Task StoreListStillSendsTheDeprecatedSortBy()
+    {
+        var transport = new MockTransport().QueueResponse(200, SpecFixtures.Page(0));
+
+#pragma warning disable CS0618 // The API still accepts the deprecated option, so the client has to keep forwarding it.
+        await Client(transport).Store().ListAsync(new StoreListOptions { SortBy = "popularity" });
+#pragma warning restore CS0618
+
+        Assert.Contains("sortBy=popularity", transport.Received[0].Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task StoreIterationAdvancesByTheRowsScannedNotTheItemsReturned()
     {
         // The Store listing drops Actors the caller cannot run after applying offset and limit, so a page that

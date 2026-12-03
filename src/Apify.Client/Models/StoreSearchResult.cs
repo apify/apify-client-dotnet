@@ -4,8 +4,8 @@ using System.Text.Json.Nodes;
 namespace Apify.Client.Models;
 
 /// <summary>
-/// The single page of results of a Store search. The API reports no total, offset, or count for a search, because it fills
-/// them with values that would read as the number of matches and a position to continue from.
+/// The single page of results of a Store search. This result exposes no total, offset, or count, because for a search the
+/// API fills them with values that would read as the number of matches and a position to continue from.
 /// </summary>
 public sealed class StoreSearchResult
 {

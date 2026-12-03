@@ -41,7 +41,7 @@ reached from a run (`client.Run(id).Dataset()`, `.KeyValueStore()`, `.RequestQue
   serialization). Anything else, such as a bare number or an array of non-objects, throws `ArgumentException`
   before a request is sent, because the API accepts only objects.
 - `GetStatisticsAsync()` → `JsonObject` (throws if the dataset does not exist).
-- `CreateItemsPublicUrlAsync(DatasetListItemsOptions? options = null, int? expiresInSecs = null, DownloadItemsFormat? format = null)` → `string` (a signed public URL; `format` defaults to `Json`; `expiresInSecs` must be positive, leave it out for a URL that never expires, otherwise `ArgumentOutOfRangeException` is thrown before any request).
+- `CreateItemsPublicUrlAsync(DatasetListItemsOptions? options = null, int? expiresInSecs = null, DownloadItemsFormat? format = null)` → `string` (a signed public URL; it grants read access to the whole dataset until it expires, and the options only set the default shape of the response, which anyone holding the URL can change; `format` defaults to `Json`; `expiresInSecs` must be positive, leave it out for a URL that never expires, otherwise `ArgumentOutOfRangeException` is thrown before any request).
 
 `DatasetListItemsOptions` selects and reshapes items: `Offset`/`Limit` (pagination: `Limit` is the number of
 dataset rows read, in total across pages when iterating; `0` or unset means no cap), `ChunkSize` (the page
@@ -116,7 +116,7 @@ await csvStream.CopyToAsync(file);
   `SetRecordJsonAsync(string key, object? value)` (serializes `value` to JSON bytes).
 - `DeleteRecordAsync(string key)`.
 - `GetRecordPublicUrlAsync(string key)` → `string` and
-  `CreateKeysPublicUrlAsync(ListKeysOptions? options = null, int? expiresInSecs = null)` → `string` (both signed public URLs; `expiresInSecs` must be positive, leave it out for a URL that never expires, otherwise `ArgumentOutOfRangeException` is thrown before any request).
+  `CreateKeysPublicUrlAsync(ListKeysOptions? options = null, int? expiresInSecs = null)` → `string` (both signed public URLs; the keys URL grants read access to the full key list until it expires, and its options only set the default shape of the response, which anyone holding the URL can change; `expiresInSecs` must be positive, leave it out for a URL that never expires, otherwise `ArgumentOutOfRangeException` is thrown before any request).
 
 `ListKeysOptions` fields: `Limit` (page size), `ExclusiveStartKey` (start after this key),
 `Prefix` (only keys with this prefix), `Collection` (a named record collection), and `Signature`

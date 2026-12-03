@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -17,7 +18,8 @@ namespace Apify.Client;
 /// </summary>
 /// <remarks>
 /// Each callback argument is one complete, trimmed message. Redirection runs on a background task started by
-/// <see cref="Start"/> and drained by <see cref="StopAsync"/> or disposal.
+/// <see cref="Start"/> and drained by <see cref="StopAsync"/> or disposal. A log stream that breaks off while the run
+/// goes on is reopened, and the redirection continues after <see cref="LastRedirectedAt"/>.
 /// </remarks>
 public sealed class StreamedLog : IAsyncDisposable
 {
@@ -41,33 +43,64 @@ public sealed class StreamedLog : IAsyncDisposable
     /// <summary>Longest pause between reopens of an empty log stream.</summary>
     private const int EmptyStreamMaxRetryMillis = 5_000;
 
+    /// <summary>
+    /// Pause before reopening a log stream that broke off after it had delivered data. A stream that has carried no data
+    /// for several minutes is cut off even though the run goes on, while the stream of a finished log ends without an error.
+    /// </summary>
+    private const int BrokenStreamReopenMillis = 1_000;
+
     private readonly LogClient _logClient;
     private readonly Action<string> _toLog;
-    private readonly DateTimeOffset? _relevancyTimeLimit;
+    private readonly DateTimeOffset? _since;
     private readonly object _lock = new();
 
+    // Written by the redirection task and read through LastRedirectedAt, so both use _lock.
+    private DateTimeOffset? _lastRedirectedAt;
+
+    // How many redirected messages carry _lastRedirectedAt. Several messages can share a millisecond.
+    private int _redirectedAtLastTimestamp;
+
+    // A reopened stream replays the messages before _replayedUntil, and the first _replaySkipCount messages at it.
+    private DateTimeOffset? _replayedUntil;
+    private int _replaySkipCount;
+
+    private bool _receivedData;
     private CancellationTokenSource? _cts;
     private Task? _streamingTask;
 
-    internal StreamedLog(LogClient logClient, Action<string> toLog, bool fromStart)
+    internal StreamedLog(LogClient logClient, Action<string> toLog, DateTimeOffset? since)
     {
         _logClient = logClient;
         _toLog = toLog;
-        // With fromStart false, ignore messages from before this helper was created.
-        _relevancyTimeLimit = fromStart ? null : DateTimeOffset.UtcNow;
+        _since = since;
+    }
+
+    /// <summary>
+    /// The timestamp of the last redirected log message, or <c>null</c> if nothing has been redirected yet. To continue the
+    /// redirection after a restart, pass this plus one millisecond as <c>since</c> to <see cref="RunClient.GetStreamedLog(Action{string}, DateTimeOffset?)"/>.
+    /// </summary>
+    public DateTimeOffset? LastRedirectedAt
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _lastRedirectedAt;
+            }
+        }
     }
 
     /// <summary>
     /// Pass this as the <c>log</c> argument of <c>ActorClient.CallAsync</c> or <c>TaskClient.CallAsync</c> to write the run's
     /// log to the standard output with the prefix <c>&lt;Actor name&gt; runId:&lt;id&gt; -&gt; </c>, as the reference client
-    /// does by default. Only <c>CallAsync</c> recognizes it; <see cref="RunClient.GetStreamedLog"/> uses a sink as it is, so
+    /// does by default. Only <c>CallAsync</c> recognizes it; <see cref="RunClient.GetStreamedLog(Action{string}, bool)"/> uses a sink as it is, so
     /// use <see cref="CreatePrefixedSink"/> there.
     /// </summary>
     public static readonly Action<string> DefaultConsole = static message => Console.Out.WriteLine(message);
 
     /// <summary>
     /// Creates a sink that writes each message on one line with the prefix <c>&lt;Actor name&gt; runId:&lt;id&gt; -&gt; </c>,
-    /// for a run that is already known (<see cref="RunClient.GetStreamedLog"/>).
+    /// for a run that is already known (<see cref="RunClient.GetStreamedLog(Action{string}, bool)"/>).
     /// </summary>
     /// <param name="runId">The run ID shown in the prefix.</param>
     /// <param name="actorName">The Actor name shown in the prefix; omitted when <c>null</c> or empty.</param>
@@ -89,6 +122,7 @@ public sealed class StreamedLog : IAsyncDisposable
                 throw new InvalidOperationException("Log streaming is already active.");
             }
 
+            _receivedData = false;
             _cts = new CancellationTokenSource();
             _streamingTask = StreamLogAsync(_cts.Token);
         }
@@ -130,41 +164,42 @@ public sealed class StreamedLog : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync() => await StopAsync().ConfigureAwait(false);
 
+    /// <summary>
+    /// Opens the log stream and redirects it until it ends or redirection stops. The API serves the log of a run that has
+    /// not logged anything yet as an empty stream that ends at once, so the stream is reopened until the first bytes arrive.
+    /// A stream that broke off after it had delivered data is reopened too. A stream that ends without an error after
+    /// delivering data carried the whole log of a finished run.
+    /// </summary>
     private async Task StreamLogAsync(CancellationToken cancellationToken)
     {
         var buffer = new StringBuilder();
-        var sawAnyBytes = false;
         var retryMillis = EmptyStreamInitialRetryMillis;
 
         try
         {
-            while (!sawAnyBytes)
+            while (true)
             {
                 // _logClient is the run's or build's nested client, which throws on a 404 instead of returning null.
                 using var stream = (await _logClient.StreamAsync(new LogOptions { Raw = true }, cancellationToken).ConfigureAwait(false))!;
-                using var reader = new StreamReader(stream, Encoding.UTF8);
-
-                var chunk = new char[ReadChunkChars];
-                int read;
-                while ((read = await reader.ReadAsync(chunk.AsMemory(0, chunk.Length), cancellationToken).ConfigureAwait(false)) > 0)
-                {
-                    sawAnyBytes = true;
-                    buffer.Append(chunk, 0, read);
-                    FlushMessages(buffer, flushRemainder: false);
-                }
-
-                if (sawAnyBytes)
+                var brokeOff = await RedirectLogStreamAsync(stream, buffer, cancellationToken).ConfigureAwait(false);
+                if (_receivedData && !brokeOff)
                 {
                     break;
                 }
 
-                // A run that has not logged anything yet is served as an empty stream that closes at once, so reopen it with growing
-                // backoff until the first bytes arrive. Otherwise the log of a run still queued when streaming started would never be redirected.
-                await Task.Delay(TimeSpan.FromMilliseconds(retryMillis), cancellationToken).ConfigureAwait(false);
-                retryMillis = Math.Min(retryMillis * 2, EmptyStreamMaxRetryMillis);
+                if (_receivedData)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(BrokenStreamReopenMillis), cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    // Otherwise the log of a run still queued when streaming started would never be redirected.
+                    await Task.Delay(TimeSpan.FromMilliseconds(retryMillis), cancellationToken).ConfigureAwait(false);
+                    retryMillis = Math.Min(retryMillis * 2, EmptyStreamMaxRetryMillis);
+                }
             }
         }
-        catch (OperationCanceledException) when (!sawAnyBytes)
+        catch (OperationCanceledException) when (!_receivedData)
         {
             // Stopped before the run logged anything (for example it was queued): fetch whatever log exists in one plain request.
             // Best effort, so a failure must not turn a clean stop into an exception.
@@ -182,6 +217,99 @@ public sealed class StreamedLog : IAsyncDisposable
         {
             // Emit what is left: a message without a trailing newline, or the fallback fetched above.
             FlushMessages(buffer, flushRemainder: true);
+        }
+    }
+
+    /// <summary>
+    /// Redirects one log stream until it ends. Returns whether it broke off and has to be opened again. A reopened stream
+    /// replays the log from its start, because the API cannot continue a stream from a given point.
+    /// </summary>
+    private async Task<bool> RedirectLogStreamAsync(Stream stream, StringBuilder buffer, CancellationToken cancellationToken)
+    {
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        var chunk = new char[ReadChunkChars];
+        try
+        {
+            int read;
+            while ((read = await reader.ReadAsync(chunk.AsMemory(0, chunk.Length), cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                _receivedData = true;
+                buffer.Append(chunk, 0, read);
+                FlushMessages(buffer, flushRemainder: false);
+            }
+
+            return false;
+        }
+        catch (Exception ex) when (_receivedData && !cancellationToken.IsCancellationRequested && ex is IOException or HttpRequestException)
+        {
+            // A transport failure after data means the connection was cut, not that the log ended.
+            if (!ReplayCaughtUp())
+            {
+                // The reopened stream broke off again before it reached the last redirected message, so reopening it would
+                // make no progress.
+                throw;
+            }
+
+            // The last message in the buffer may be incomplete. The reopened stream replays it.
+            buffer.Clear();
+            lock (_lock)
+            {
+                _replayedUntil = _lastRedirectedAt;
+                _replaySkipCount = _redirectedAtLastTimestamp;
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary>Whether the current stream got at least as far as the stream before it.</summary>
+    private bool ReplayCaughtUp()
+    {
+        lock (_lock)
+        {
+            return _replayedUntil is null || _replaySkipCount == 0;
+        }
+    }
+
+    /// <summary>Whether a message of a reopened stream was already redirected before the stream was reopened.</summary>
+    private bool IsReplayed(DateTimeOffset logTime)
+    {
+        lock (_lock)
+        {
+            if (_replayedUntil is null)
+            {
+                return false;
+            }
+
+            if (logTime < _replayedUntil)
+            {
+                return true;
+            }
+
+            if (logTime == _replayedUntil && _replaySkipCount > 0)
+            {
+                _replaySkipCount--;
+                return true;
+            }
+
+            _replayedUntil = null;
+            return false;
+        }
+    }
+
+    private void RememberRedirected(DateTimeOffset logTime)
+    {
+        lock (_lock)
+        {
+            if (logTime == _lastRedirectedAt)
+            {
+                _redirectedAtLastTimestamp++;
+            }
+            else
+            {
+                _lastRedirectedAt = logTime;
+                _redirectedAtLastTimestamp = 1;
+            }
         }
     }
 
@@ -225,27 +353,34 @@ public sealed class StreamedLog : IAsyncDisposable
     }
 
     /// <summary>
-    /// Writes one message to the sink. Blank messages are dropped, and so are messages older than this helper when
-    /// <c>fromStart</c> is off.
+    /// Writes one message to the sink. Blank messages are dropped, and so are messages that a reopened stream replays and
+    /// messages older than <c>since</c>.
     /// </summary>
     private void EmitMessage(string message, string? timestamp)
     {
-        if (_relevancyTimeLimit is not null
-            && timestamp is not null
+        DateTimeOffset? logTime = null;
+        if (timestamp is not null
             && DateTimeOffset.TryParse(
                 timestamp,
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
-                out var logTime)
-            && logTime < _relevancyTimeLimit.Value)
+                out var parsed))
         {
-            return;
+            logTime = parsed;
+            if (IsReplayed(parsed) || (_since is not null && parsed < _since.Value))
+            {
+                return;
+            }
         }
 
         var trimmed = message.Trim();
         if (trimmed.Length > 0)
         {
             _toLog(trimmed);
+            if (logTime is not null)
+            {
+                RememberRedirected(logTime.Value);
+            }
         }
     }
 }

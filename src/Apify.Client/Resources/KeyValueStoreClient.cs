@@ -252,10 +252,12 @@ public sealed class KeyValueStoreClient
     }
 
     /// <summary>
-    /// Builds a public URL for listing the store's keys, forwarding the filters into the URL. As with
-    /// <see cref="GetRecordPublicUrlAsync"/>, a private store's URL is signed.
+    /// Builds a public URL for listing the store's keys. As with <see cref="GetRecordPublicUrlAsync"/>, a private store's URL
+    /// is signed. The signature covers only the store ID and the expiry, so the URL grants read access to the full key list
+    /// until it expires. The <paramref name="options"/> are plain query parameters that set only the default shape of the
+    /// response, and anyone holding the URL can change or remove them.
     /// </summary>
-    /// <param name="options">Optional key-listing filters forwarded into the URL.</param>
+    /// <param name="options">Optional key-listing filters, set as the URL's default query parameters.</param>
     /// <param name="expiresInSecs">Expiry of a signed URL in seconds; must be positive. Omit it for a URL that never expires.</param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     public async Task<string> CreateKeysPublicUrlAsync(ListKeysOptions? options = null, int? expiresInSecs = null, CancellationToken cancellationToken = default)

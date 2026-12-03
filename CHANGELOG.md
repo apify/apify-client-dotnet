@@ -7,8 +7,13 @@
 - Added `ActorStoreListItem.UserFullName`, `Description`, `Categories`, `IsVerified`, and `Stats`.
 - Added `StoreCollectionClient.SearchAsync`, `StoreSearchOptions`, and `StoreSearchResult` for the Store search, which
   the API answers with one page of at most 100 Actors and cannot be paged.
-- **Breaking:** removed `StoreListOptions.Search` (use `SearchAsync`), `SortBy` (the API ignores it), and
-  `AllowsAgenticUsers` (no longer in the specification). `IterateAsync` no longer searches.
+- Marked `StoreListOptions.SortBy` as `[Obsolete]`, because the API ignores it.
+- **Breaking:** removed `StoreListOptions.Search` (use `SearchAsync`) and `AllowsAgenticUsers` (no longer in the
+  specification). `IterateAsync` no longer searches.
+- Added `RunClient.GetStreamedLog(toLog, since)` and `StreamedLog.LastRedirectedAt`. A log stream that breaks off
+  while the run goes on is reopened, and the redirection continues after the last redirected message.
+- Documented that a signed public URL of a dataset or key list grants read access to all of it, and that its options
+  only set the default shape of the response.
 - `ActorVersionCollectionClient.CreateAsync` and `ActorVersionClient.UpdateAsync` use the `Long` timeout tier.
 
 ## 0.10.1

@@ -8,7 +8,7 @@ using Apify.Client.Options;
 
 namespace Apify.Client.Resources;
 
-/// <summary>A client for browsing and searching the Apify Store (<c>GET /v2/store</c>).</summary>
+/// <summary>A client for browsing and searching Apify Store (<c>GET /v2/store</c>).</summary>
 public sealed class StoreCollectionClient
 {
     private readonly ResourceContext _ctx;
@@ -44,7 +44,7 @@ public sealed class StoreCollectionClient
 
     /// <summary>
     /// Searches the Store and returns the Actors that match the query best, ordered by relevance. The API answers a search with
-    /// a single page of at most 100 Actors, with no next page and no total, so a result holding as many Actors as
+    /// a single page of at most 100 Actors, with no next page and no total number of matches, so a result holding as many Actors as
     /// <see cref="StoreSearchResult.Limit"/> can be cut off. Narrow the query or use the filters. To go through the whole Store,
     /// use <see cref="IterateAsync"/>.
     /// </summary>
@@ -56,10 +56,7 @@ public sealed class StoreCollectionClient
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrEmpty(options.Search, "Search");
-        if (options.Limit is <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(options), options.Limit, "Limit must be positive.");
-        }
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Limit ?? 1, "Limit");
 
         var q = new QueryParams();
         options.AppendTo(q);

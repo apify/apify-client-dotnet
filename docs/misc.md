@@ -5,7 +5,7 @@
 
 ## Apify Store: `client.Store()`
 
-Browse and search public Actors in the [Apify Store](https://apify.com/store). The API serves the Store in two
+Browse and search public Actors in [Apify Store](https://apify.com/store). The API serves the Store in two
 ways, and the client has one set of methods for each.
 
 - `ListAsync(StoreListOptions? options = null)` → `PaginationList<ActorStoreListItem>` (one page, in Store order).
@@ -13,13 +13,15 @@ ways, and the client has one set of methods for each.
   `Limit` caps the total number of Actors yielded and `ChunkSize` sets the page size).
 - `SearchAsync(StoreSearchOptions options)` → `StoreSearchResult`: the Actors that match a query best, by relevance.
 
-`StoreListOptions` fields:
+`StoreListOptions` and `StoreSearchOptions` share the filters `Category`, `Username`, `PricingModel`,
+`IncludeUnrunnableActors`, `IncludeInputSchema`, and `ResponseFormat`. `StoreListOptions` fields:
 
 | Field | Type | Description |
 |---|---|---|
 | `Offset` | `int?` | Number of Actors to skip from the start. |
 | `Limit` | `int?` | Maximum number of Actors to return (for `IterateAsync`, in total across all pages). The API's maximum is 1000. |
 | `ChunkSize` | `int?` | Page size used by `IterateAsync` (positive; the smaller of this and the remaining `Limit` is requested per call). Never sent to the API. |
+| `SortBy` | `string?` | Deprecated (`[Obsolete]`): the API ignores it. Actors come in Store order. Sort on the client instead. |
 | `Category` | `string?` | Restrict results to Store category IDs, comma-separated and case-insensitive (for example `AI_AND_ML,ECOMMERCE`); an Actor has to match all of them. An unknown category fails with a `400` error. |
 | `Username` | `string?` | Restrict results to a given owner's Actors. |
 | `PricingModel` | `string?` | Filter by pricing model (`FREE`, `PRICE_PER_DATASET_ITEM`, `PAY_PER_EVENT`; the rental model `FLAT_PRICE_PER_MONTH` is no longer supported). |
@@ -28,15 +30,14 @@ ways, and the client has one set of methods for each.
 | `ResponseFormat` | `string?` | Requested response format. |
 
 The API answers a search with one page of at most 100 Actors, ordered by relevance. It ignores `offset`, and it
-reports the number of Actors returned as the total. A search can therefore not be paged or iterated, and
-`SearchAsync` makes one request. It rejects an empty `Search` and a zero or negative `Limit` before sending
-anything.
+reports the number of Actors returned as the total. A search therefore cannot be paged or iterated, and
+`SearchAsync` makes one request. It throws `ArgumentException` for a missing or empty `Search` and
+`ArgumentOutOfRangeException` for a zero or negative `Limit`, before sending any request.
 
-`StoreSearchOptions` has `Search` (required), `Limit` (the API's default and maximum is 100), and the same
-`Category`, `Username`, `PricingModel`, `IncludeUnrunnableActors`, `IncludeInputSchema`, and `ResponseFormat`
-fields as `StoreListOptions`. With `IncludeInputSchema` the API rejects a `Limit` above 10 with a `400` error.
-`StoreSearchResult` has `Items` (best match first) and `Limit`, the number of Actors the API allowed. When `Items`
-holds that many, more Actors may match, so narrow the query with a more specific `Search` or with the filters.
+`StoreSearchOptions` has `Search` (required), `Limit` (the API's default and maximum is 100), and the shared filters.
+With `IncludeInputSchema` the API rejects a `Limit` above 10 with a `400` error. `StoreSearchResult` has `Items`
+(best match first) and `Limit`, the number of Actors the API allowed. When `Items` holds that many, more Actors may
+match, so narrow the query with a more specific `Search` or with the filters.
 
 ```csharp
 using System;

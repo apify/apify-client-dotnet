@@ -169,4 +169,125 @@ public sealed class StreamedLogTests
         Assert.Equal(3, messages.Count);
         Assert.Equal(2, transport.CallCount);
     }
+
+    private static async Task<StreamedLog> StartAsync(MockTransport transport, List<string> messages, DateTimeOffset? since = null)
+    {
+        var streamedLog = Client(transport).Run("run1").GetStreamedLog(
+            m =>
+            {
+                lock (messages)
+                {
+                    messages.Add(m);
+                }
+            },
+            since);
+        streamedLog.Start();
+        for (var i = 0; i < 400; i++)
+        {
+            await Task.Delay(10);
+            lock (messages)
+            {
+                if (messages.Count >= 4)
+                {
+                    break;
+                }
+            }
+        }
+
+        return streamedLog;
+    }
+
+    [Fact]
+    public async Task ReopensAStreamThatBrokeOffAndSkipsTheMessagesAlreadyRedirected()
+    {
+        // The first stream is cut after two complete messages and an incomplete third. The reopened stream replays the whole
+        // log, so the two redirected messages must not repeat and the cut-off one must arrive complete.
+        var transport = new MockTransport()
+            .QueueStreamBrokenAfter(
+                "2024-01-02T03:04:05.678Z first message\n" +
+                "2024-01-02T03:04:06.789Z second message\n" +
+                "2024-01-02T03:04:07.890Z thi")
+            .QueueResponse(200, LogBody + "2024-01-02T03:04:08.900Z fourth message\n");
+
+        var messages = new List<string>();
+        var streamedLog = await StartAsync(transport, messages);
+        await streamedLog.StopAsync();
+
+        Assert.Equal(
+            new[]
+            {
+                "2024-01-02T03:04:05.678Z first message",
+                "2024-01-02T03:04:06.789Z second message",
+                "2024-01-02T03:04:07.890Z third message",
+                "2024-01-02T03:04:08.900Z fourth message",
+            },
+            messages);
+        Assert.Equal(2, transport.CallCount);
+    }
+
+    [Fact]
+    public async Task ReopenedStreamSkipsOnlyAsManyMessagesAsItRedirectedAtASharedTimestamp()
+    {
+        // Two messages share one millisecond and only the first was redirected before the cut.
+        var transport = new MockTransport()
+            .QueueStreamBrokenAfter(
+                "2024-01-02T03:04:05.678Z first\n" +
+                "2024-01-02T03:04:06.789Z second a\n" +
+                "2024-01-02T03:04:06.789Z sec")
+            .QueueResponse(
+                200,
+                "2024-01-02T03:04:05.678Z first\n" +
+                "2024-01-02T03:04:06.789Z second a\n" +
+                "2024-01-02T03:04:06.789Z second b\n" +
+                "2024-01-02T03:04:07.890Z third\n");
+
+        var messages = new List<string>();
+        var streamedLog = await StartAsync(transport, messages);
+        await streamedLog.StopAsync();
+
+        Assert.Equal(4, messages.Count);
+        Assert.Equal("2024-01-02T03:04:06.789Z second b", messages[2]);
+    }
+
+    [Fact]
+    public async Task SinceSkipsOlderMessagesAndLastRedirectedAtIsTheNewestRedirected()
+    {
+        var transport = new MockTransport().QueueResponse(200, LogBody);
+
+        var messages = new List<string>();
+        var streamedLog = Client(transport).Run("run1").GetStreamedLog(
+            m =>
+            {
+                lock (messages)
+                {
+                    messages.Add(m);
+                }
+            },
+            new DateTimeOffset(2024, 1, 2, 3, 4, 6, 789, TimeSpan.Zero));
+        Assert.Null(streamedLog.LastRedirectedAt);
+
+        streamedLog.Start();
+        for (var i = 0; i < 200 && messages.Count < 2; i++)
+        {
+            await Task.Delay(5);
+        }
+
+        await streamedLog.StopAsync();
+
+        Assert.Equal(new[] { "2024-01-02T03:04:06.789Z second message", "2024-01-02T03:04:07.890Z third message" }, messages);
+        Assert.Equal(new DateTimeOffset(2024, 1, 2, 3, 4, 7, 890, TimeSpan.Zero), streamedLog.LastRedirectedAt);
+    }
+
+    [Fact]
+    public async Task AStreamThatBreaksOffBeforeAnyDataIsNotReopenedAsABrokenStream()
+    {
+        // No data was received, so this is not a stream cut off mid-run: the error surfaces when stopping.
+        var transport = new MockTransport().QueueStreamBrokenAfter(string.Empty);
+
+        var streamedLog = Client(transport).Run("run1").GetStreamedLog(_ => { });
+        streamedLog.Start();
+        await Task.Delay(100);
+
+        await Assert.ThrowsAnyAsync<System.IO.IOException>(() => streamedLog.StopAsync());
+    }
 }

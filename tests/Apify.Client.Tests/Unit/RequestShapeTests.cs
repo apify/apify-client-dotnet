@@ -845,7 +845,7 @@ public sealed class RequestShapeTests
 
         Assert.Equal(new[] { "a", "b" }, new[] { result.Items[0].Id, result.Items[1].Id });
         Assert.Equal(2, result.Items.Count);
-        Assert.True(result.Limit > 0);
+        Assert.Equal(1000, result.Limit);
         Assert.Equal(1, transport.CallCount);
     }
 

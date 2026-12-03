@@ -42,6 +42,12 @@ collections, not by task runs).
 - `GetStreamedLog(Action<string> toLog, bool fromStart = true)` → `StreamedLog`: redirects the run's live
   log to `toLog` one complete message at a time. Call `Start()` to begin and `StopAsync()` (or dispose) to
   end. `fromStart: false` skips messages older than the helper's creation.
+- `GetStreamedLog(Action<string> toLog, DateTimeOffset? since)` → `StreamedLog`: redirects only the messages logged at
+  `since` or later (`null` redirects the whole log). `StreamedLog.LastRedirectedAt` is the timestamp of the last
+  redirected message. To continue the redirection after a restart, save it and pass it plus one millisecond as
+  `since`. A log stream that breaks off while the run goes on is reopened after a one-second pause, and the messages
+  already redirected are skipped. The reopened stream downloads the whole log again, because the API cannot start
+  from a given point.
 
 ### Option and charge types
 
