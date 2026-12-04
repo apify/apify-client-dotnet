@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.1
+
+- Updated to the Apify OpenAPI specification `v2-2026-12-04T092717Z`. The published specification did not change
+  in content, so the embedded response schemas only carry the new version.
+
 ## 0.11.0
 
 - Updated to the Apify OpenAPI specification `v2-2026-12-03T122505Z`: regenerated the embedded
