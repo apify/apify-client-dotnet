@@ -131,15 +131,4 @@ public sealed class StoreIntegrationTests : IntegrationTestBase
         Assert.NotEmpty(result.Items);
         Assert.Contains(result.Items, static item => item.Get("inputSchema") is not null);
     }
-
-    [SkippableFact]
-    public async Task StoreAcceptsTheDeprecatedSortBy()
-    {
-        var client = RequireClient();
-#pragma warning disable CS0618 // The API still accepts the deprecated option, so the client has to keep forwarding it.
-        var page = await client.Store().ListAsync(new StoreListOptions { SortBy = "popularity", Limit = 5 });
-#pragma warning restore CS0618
-
-        Assert.NotEmpty(page.Items);
-    }
 }

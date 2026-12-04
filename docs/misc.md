@@ -21,7 +21,6 @@ ways, and the client has one set of methods for each.
 | `Offset` | `int?` | Number of Actors to skip from the start. |
 | `Limit` | `int?` | Maximum number of Actors to return (for `IterateAsync`, in total across all pages). The API's maximum is 1000. |
 | `ChunkSize` | `int?` | Page size used by `IterateAsync` (positive; the smaller of this and the remaining `Limit` is requested per call). Never sent to the API. |
-| `SortBy` | `string?` | Deprecated (`[Obsolete]`): the API ignores it. Actors come in Store order. Sort on the client instead. |
 | `Category` | `string?` | Restrict results to Store category IDs, comma-separated and case-insensitive (for example `AI_AND_ML,ECOMMERCE`); an Actor has to match all of them. An unknown category fails with a `400` error. |
 | `Username` | `string?` | Restrict results to a given owner's Actors. |
 | `PricingModel` | `string?` | Filter by pricing model (`FREE`, `PRICE_PER_DATASET_ITEM`, `PAY_PER_EVENT`; the rental model `FLAT_PRICE_PER_MONTH` is no longer supported). |

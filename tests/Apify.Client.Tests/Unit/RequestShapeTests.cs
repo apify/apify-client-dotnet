@@ -806,6 +806,16 @@ public sealed class RequestShapeTests
         Assert.Contains("includeInputSchema=1", transport.LastRequest.Uri, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(typeof(StoreListOptions))]
+    [InlineData(typeof(StoreSearchOptions))]
+    [InlineData(typeof(StoreFilterOptions))]
+    public void StoreOptionsDoNotOfferSortBy(Type optionsType)
+    {
+        // The API ignores sortBy on the Store, so no Store options class may accept it.
+        Assert.Null(optionsType.GetProperty("SortBy"));
+    }
+
     [Fact]
     public async Task StoreSearchSendsTheQueryTheLimitAndTheFiltersButNoOffset()
     {

@@ -9,9 +9,6 @@ namespace Apify.Client.Options;
 /// </summary>
 public sealed class StoreListOptions : StoreFilterOptions
 {
-    // Backs the deprecated SortBy, which AppendTo still sends because the API accepts it for backward compatibility.
-    private readonly string? _sortBy;
-
     /// <summary>Number of Actors to skip.</summary>
     public int? Offset { get; init; }
 
@@ -29,17 +26,6 @@ public sealed class StoreListOptions : StoreFilterOptions
     /// </summary>
     public int? ChunkSize { get; init; }
 
-    /// <summary>
-    /// Deprecated and ignored by the API, which accepts the value for backward compatibility only. Actors come in Store
-    /// order. Sort the results on the client for a different order.
-    /// </summary>
-    [Obsolete("The API ignores sortBy. Actors come in Store order.")]
-    public string? SortBy
-    {
-        get => _sortBy;
-        init => _sortBy = value;
-    }
-
     /// <summary>The page size iteration requests: the caller's <see cref="ChunkSize"/>, capped at the API's maximum while the input schema is included.</summary>
     internal int? IterationChunkSize()
         => IncludeInputSchema is true ? Math.Min(ChunkSize ?? MaxPageLimitWithInputSchema, MaxPageLimitWithInputSchema) : ChunkSize;
@@ -47,8 +33,7 @@ public sealed class StoreListOptions : StoreFilterOptions
     internal void AppendTo(QueryParams q)
     {
         q.AddInt("offset", Offset)
-            .AddInt("limit", Limit)
-            .AddString("sortBy", _sortBy);
+            .AddInt("limit", Limit);
         AppendFilters(q);
     }
 }
