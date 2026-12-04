@@ -8,8 +8,8 @@
 - Added `StoreCollectionClient.SearchAsync`, `StoreSearchOptions`, and `StoreSearchResult` for the Store search, which
   the API answers with one page of at most 100 Actors and cannot be paged.
 - **Breaking:** removed `StoreListOptions.Search` (use `SearchAsync`), `AllowsAgenticUsers` (no longer in the
-  specification), and `SortBy` (the API ignores it; Actors come in Store order, so sort the results on the client). `IterateAsync` no
-  longer searches.
+  specification), and `SortBy` (the API ignores it; Actors come in Store order, so sort the results on the client).
+  `IterateAsync` no longer searches.
 - Added `RunClient.GetStreamedLog(toLog, since)` and `StreamedLog.LastRedirectedAt`. A log stream that breaks off
   while the run goes on is reopened, and the redirection continues after the last redirected message.
 - An error that a streamed log cannot recover from now ends the redirection with a warning on the standard error
