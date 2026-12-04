@@ -28,7 +28,10 @@ public abstract class StoreFilterOptions
     /// </summary>
     public string? PricingModel { get; init; }
 
-    /// <summary>Include Actors the current user cannot run.</summary>
+    /// <summary>
+    /// By default, results leave out Actors that are not safe to run automatically, such as Actors of developers who have
+    /// not passed KYC or full-permission Actors without a large user base. <c>true</c> includes them.
+    /// </summary>
     public bool? IncludeUnrunnableActors { get; init; }
 
     /// <summary>
@@ -38,7 +41,11 @@ public abstract class StoreFilterOptions
     /// </summary>
     public bool? IncludeInputSchema { get; init; }
 
-    /// <summary>The response format (<c>full</c>, <c>agent</c>).</summary>
+    /// <summary>
+    /// The shape of the response. <c>full</c> (default) is the complete response. <c>agent</c> is a reduced field set for
+    /// LLM consumers: <c>id</c>, <c>title</c>, <c>name</c>, <c>username</c>, <c>description</c>, <c>notice</c>, <c>badge</c>,
+    /// <c>categories</c>, and minimal <c>stats</c>.
+    /// </summary>
     public string? ResponseFormat { get; init; }
 
     internal void AppendFilters(QueryParams q)

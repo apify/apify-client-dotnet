@@ -2,13 +2,14 @@
 
 ## 0.11.0
 
-- Updated to the Apify OpenAPI specification `v2-2026-12-02T102104Z`: regenerated the embedded
+- Updated to the Apify OpenAPI specification `v2-2026-12-03T122505Z`: regenerated the embedded
   response schemas (more nullable fields, reduced `stats` of a Store Actor).
 - Added `ActorStoreListItem.UserFullName`, `Description`, `Categories`, `IsVerified`, and `Stats`.
 - Added `StoreCollectionClient.SearchAsync`, `StoreSearchOptions`, and `StoreSearchResult` for the Store search, which
   the API answers with one page of at most 100 Actors and cannot be paged.
 - **Breaking:** removed `StoreListOptions.Search` (use `SearchAsync`), `AllowsAgenticUsers` (no longer in the
-  specification), and `SortBy` (the API ignores it, so the client never sends it). `IterateAsync` no longer searches.
+  specification), and `SortBy` (the API ignores it; Actors come in Store order, so sort the results on the client). `IterateAsync` no
+  longer searches.
 - Added `RunClient.GetStreamedLog(toLog, since)` and `StreamedLog.LastRedirectedAt`. A log stream that breaks off
   while the run goes on is reopened, and the redirection continues after the last redirected message.
 - An error that a streamed log cannot recover from now ends the redirection with a warning on the standard error

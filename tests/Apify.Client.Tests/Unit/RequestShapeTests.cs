@@ -806,14 +806,20 @@ public sealed class RequestShapeTests
         Assert.Contains("includeInputSchema=1", transport.LastRequest.Uri, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(typeof(StoreListOptions))]
-    [InlineData(typeof(StoreSearchOptions))]
-    [InlineData(typeof(StoreFilterOptions))]
-    public void StoreOptionsDoNotOfferSortBy(Type optionsType)
+    [Fact]
+    public async Task StoreListAndIterationNeverSendSortBy()
     {
-        // The API ignores sortBy on the Store, so no Store options class may accept it.
-        Assert.Null(optionsType.GetProperty("SortBy"));
+        // The API ignores sortBy on the Store, so the client has no option for it and sends none.
+        var transport = new MockTransport().QueueResponse(200, SpecFixtures.Page(0)).QueueResponse(200, SpecFixtures.Page(0));
+        var options = new StoreListOptions { Limit = 5, Category = "AI_AND_ML", Username = "apify", PricingModel = "FREE" };
+
+        await Client(transport).Store().ListAsync(options);
+        await foreach (var unused in Client(transport).Store().IterateAsync(options))
+        {
+        }
+
+        Assert.Equal(2, transport.CallCount);
+        Assert.All(transport.Received, request => Assert.DoesNotContain("sortBy", request.Uri, StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
