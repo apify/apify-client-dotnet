@@ -169,8 +169,8 @@ public sealed class ChunkSizeTests
     [Fact]
     public async Task StoreIterationAdvancesByTheRowsScannedNotTheItemsReturned()
     {
-        // The Store listing drops Actors the caller cannot run after applying offset and limit, so a page that
-        // scanned 3 rows can return only 2 Actors. The next page must start after all 3 rows.
+        // The Store listing drops Actors that are not safe to run automatically after applying offset and limit, so a
+        // page that scanned 3 rows can return only 2 Actors. The next page must start after all 3 rows.
         var transport = new MockTransport()
             .QueueResponse(200, SpecFixtures.PageWithCount(9, 3, SpecFixtures.StoreItem("a"), SpecFixtures.StoreItem("b")))
             .QueueResponse(200, SpecFixtures.Page(9));

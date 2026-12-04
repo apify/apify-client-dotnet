@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Apify.Client.Options;
 using Xunit;
@@ -50,9 +51,84 @@ public sealed class StoreIntegrationTests : IntegrationTestBase
     public async Task ListStoreWithInputSchema()
     {
         var client = RequireClient();
-        var page = await client.Store().ListAsync(new StoreListOptions { IncludeInputSchema = true, Limit = StoreListOptions.MaxPageLimitWithInputSchema });
+        var page = await client.Store().ListAsync(new StoreListOptions { IncludeInputSchema = true, Limit = StoreFilterOptions.MaxPageLimitWithInputSchema });
 
         Assert.NotEmpty(page.Items);
         Assert.Contains(page.Items, static item => item.Get("inputSchema") is not null);
+    }
+
+    [SkippableFact]
+    public async Task ListStoreExposesTheStoreStats()
+    {
+        var client = RequireClient();
+        var page = await client.Store().ListAsync(new StoreListOptions { Limit = 5 });
+
+        Assert.NotEmpty(page.Items);
+        Assert.All(page.Items, static item =>
+        {
+            Assert.NotNull(item.Stats);
+            Assert.NotNull(item.Stats["totalUsers"]);
+            Assert.NotNull(item.Stats["actorReviewCount"]);
+        });
+        Assert.Contains(page.Items, static item => !string.IsNullOrEmpty(item.UserFullName));
+        Assert.Contains(page.Items, static item => !string.IsNullOrEmpty(item.Description));
+        Assert.Contains(page.Items, static item => item.IsVerified is not null);
+    }
+
+    [SkippableFact]
+    public async Task ListStoreByCategory()
+    {
+        var client = RequireClient();
+        var page = await client.Store().ListAsync(new StoreListOptions { Category = "AI_AND_ML", Limit = 5 });
+
+        Assert.NotEmpty(page.Items);
+        Assert.All(page.Items, static item => Assert.Contains("AI_AND_ML", item.Categories ?? Array.Empty<string>()));
+    }
+
+    [SkippableFact]
+    public async Task SearchStoreReturnsASinglePage()
+    {
+        var client = RequireClient();
+        var result = await client.Store().SearchAsync(new StoreSearchOptions { Search = "web scraper" });
+
+        Assert.NotEmpty(result.Items);
+        Assert.True(result.Items.Count <= 100);
+        Assert.True(result.Limit > 0);
+        Assert.All(result.Items, static item => Assert.False(string.IsNullOrEmpty(item.Id)));
+    }
+
+    [SkippableFact]
+    public async Task SearchStoreIsBoundedByLimit()
+    {
+        var client = RequireClient();
+        var result = await client.Store().SearchAsync(new StoreSearchOptions { Search = "web scraper", Limit = 30 });
+
+        Assert.Equal(30, result.Items.Count);
+        Assert.Equal(30, result.Limit);
+    }
+
+    [SkippableFact]
+    public async Task SearchStoreWithFilters()
+    {
+        var client = RequireClient();
+        var result = await client.Store().SearchAsync(new StoreSearchOptions { Search = "scraper", Username = "apify", Limit = 5 });
+
+        Assert.NotEmpty(result.Items);
+        Assert.All(result.Items, static item => Assert.Equal("apify", item.Username));
+    }
+
+    [SkippableFact]
+    public async Task SearchStoreWithInputSchema()
+    {
+        var client = RequireClient();
+        var result = await client.Store().SearchAsync(new StoreSearchOptions
+        {
+            Search = "web scraper",
+            IncludeInputSchema = true,
+            Limit = StoreFilterOptions.MaxPageLimitWithInputSchema,
+        });
+
+        Assert.NotEmpty(result.Items);
+        Assert.Contains(result.Items, static item => item.Get("inputSchema") is not null);
     }
 }

@@ -13,7 +13,7 @@ using Xunit;
 namespace Apify.Client.Tests.Unit;
 
 /// <summary>
-/// Tests that swap the process-wide <see cref="Console.Out"/> run alone: xUnit runs a collection that disables
+/// Tests that swap the process-wide <see cref="Console.Out"/> or <see cref="Console.Error"/> run alone: xUnit runs a collection that disables
 /// parallelization after all the parallel ones have finished, so no other test writes to the captured writer.
 /// </summary>
 [CollectionDefinition(Name, DisableParallelization = true)]
@@ -141,6 +141,26 @@ public sealed class ClientOptionsAndStatsTests
     }
 
     [Fact]
+    public async Task ActorVersionCreateAndUpdateUseTheLongTier()
+    {
+        // A version can carry its source files, so creating and updating it is an upload.
+        const string version = "{\"data\":{\"versionNumber\":\"0.1\",\"sourceType\":\"SOURCE_FILES\",\"sourceFiles\":[]}}";
+        var transport = new MockTransport().QueueResponse(200, version).QueueResponse(200, version).QueueResponse(200, version);
+        var client = Client(transport, o =>
+        {
+            o.TimeoutSecs = 100;
+            o.TimeoutLongSecs = 20;
+            o.TimeoutShortSecs = 3;
+        });
+
+        await client.Actor("a1").Versions().CreateAsync(new { versionNumber = "0.1" });
+        await client.Actor("a1").Version("0.1").UpdateAsync(new { buildTag = "latest" });
+        await client.Actor("a1").Version("0.1").GetAsync();
+
+        Assert.Equal(new[] { 20.0, 20.0, 3.0 }, transport.Timeouts);
+    }
+
+    [Fact]
     public async Task LongTierDefaultsToTimeoutSecs()
     {
         var transport = new MockTransport().QueueResponse(404, NotFoundBody);
@@ -210,9 +230,17 @@ public sealed class ClientOptionsAndStatsTests
     /// <summary>Answers by URL so the concurrent log stream and the run polling cannot race on a queue.</summary>
     private sealed class RoutingTransport : IHttpTransport
     {
+        /// <summary>Makes every log request fail like a dropped connection.</summary>
+        public bool FailLog { get; init; }
+
         public Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, TimeSpan timeout, bool streaming, CancellationToken cancellationToken)
         {
             var url = request.RequestUri!.AbsolutePath;
+            if (FailLog && url.EndsWith("/log", StringComparison.Ordinal))
+            {
+                throw new ApifyTransportException("mock connection failure", null, isTimeout: false);
+            }
+
             var body = url switch
             {
                 _ when url.EndsWith("/log", StringComparison.Ordinal) => "2024-01-02T03:04:05.678Z hello from the run\n",
@@ -241,5 +269,26 @@ public sealed class ClientOptionsAndStatsTests
         }
 
         Assert.Equal("my-actor runId:run1 -> 2024-01-02T03:04:05.678Z hello from the run\n", writer.ToString());
+    }
+
+    [Fact]
+    public async Task CallAsyncReturnsTheRunWhenTheLogStreamFails()
+    {
+        var client = new ApifyClient(new ApifyClientOptions { Token = "t", HttpTransport = new RoutingTransport { FailLog = true } });
+        var original = Console.Error;
+        var warnings = new StringWriter();
+        Console.SetError(warnings);
+        try
+        {
+            var run = await client.Actor("a").CallAsync(log: static _ => { });
+
+            Assert.Equal("run1", run.Id);
+        }
+        finally
+        {
+            Console.SetError(original);
+        }
+
+        Assert.Contains("Log redirection stopped due to error", warnings.ToString(), StringComparison.Ordinal);
     }
 }

@@ -805,4 +805,87 @@ public sealed class RequestShapeTests
 
         Assert.Contains("includeInputSchema=1", transport.LastRequest.Uri, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task StoreListAndIterationNeverSendSortBy()
+    {
+        // The API ignores sortBy on the Store, so the client has no option for it and sends none.
+        var transport = new MockTransport().QueueResponse(200, SpecFixtures.Page(0)).QueueResponse(200, SpecFixtures.Page(0));
+        var options = new StoreListOptions { Limit = 5, Category = "AI_AND_ML", Username = "apify", PricingModel = "FREE" };
+
+        await Client(transport).Store().ListAsync(options);
+        await foreach (var unused in Client(transport).Store().IterateAsync(options))
+        {
+        }
+
+        Assert.Equal(2, transport.CallCount);
+        Assert.All(transport.Received, request => Assert.DoesNotContain("sortBy", request.Uri, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task StoreSearchSendsTheQueryTheLimitAndTheFiltersButNoOffset()
+    {
+        var transport = new MockTransport().QueueResponse(200, SpecFixtures.Page(0));
+
+        await Client(transport).Store().SearchAsync(new StoreSearchOptions
+        {
+            Search = "web scraper",
+            Limit = 10,
+            Category = "AI_AND_ML",
+            Username = "apify",
+            PricingModel = "FREE",
+            IncludeUnrunnableActors = true,
+            IncludeInputSchema = true,
+        });
+
+        var uri = transport.LastRequest.Uri;
+        Assert.Equal(1, transport.CallCount);
+        Assert.Contains("search=web scraper", Uri.UnescapeDataString(uri).Replace("+", " ", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains("limit=10", uri, StringComparison.Ordinal);
+        Assert.Contains("category=AI_AND_ML", uri, StringComparison.Ordinal);
+        Assert.Contains("username=apify", uri, StringComparison.Ordinal);
+        Assert.Contains("pricingModel=FREE", uri, StringComparison.Ordinal);
+        Assert.Contains("includeUnrunnableActors=1", uri, StringComparison.Ordinal);
+        Assert.Contains("includeInputSchema=1", uri, StringComparison.Ordinal);
+        Assert.DoesNotContain("offset", uri, StringComparison.Ordinal);
+        Assert.DoesNotContain("sortBy", uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StoreSearchReturnsTheItemsAndTheLimitOnly()
+    {
+        // A search fills total and count with the number of returned Actors, which is why the result does not expose them.
+        var transport = new MockTransport().QueueResponse(200, SpecFixtures.Page(2, SpecFixtures.StoreItem("a"), SpecFixtures.StoreItem("b")));
+
+        var result = await Client(transport).Store().SearchAsync(new StoreSearchOptions { Search = "scraper" });
+
+        Assert.Equal(new[] { "a", "b" }, new[] { result.Items[0].Id, result.Items[1].Id });
+        Assert.Equal(2, result.Items.Count);
+        Assert.Equal(1000, result.Limit);
+        Assert.Equal(1, transport.CallCount);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task StoreSearchRejectsAMissingQueryBeforeAnyRequest(string? search)
+    {
+        var transport = new MockTransport();
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => Client(transport).Store().SearchAsync(new StoreSearchOptions { Search = search }));
+
+        Assert.Equal(0, transport.CallCount);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task StoreSearchRejectsANonPositiveLimitBeforeAnyRequest(int limit)
+    {
+        var transport = new MockTransport();
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Client(transport).Store().SearchAsync(new StoreSearchOptions { Search = "scraper", Limit = limit }));
+
+        Assert.Equal(0, transport.CallCount);
+    }
 }

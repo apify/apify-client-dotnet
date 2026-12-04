@@ -271,9 +271,11 @@ public sealed class DatasetClient
     /// <summary>Builds a public URL for downloading the dataset's items.</summary>
     /// <remarks>
     /// For a private dataset (one with a URL-signing secret key), the URL carries an HMAC-SHA256 signature, so it works
-    /// without an API token.
+    /// without an API token. The signature covers only the dataset ID and the expiry, so the URL grants read access to the
+    /// whole dataset until it expires. The <paramref name="options"/> are plain query parameters that set only the default
+    /// shape of the response, and anyone holding the URL can change or remove them.
     /// </remarks>
-    /// <param name="options">Optional item filtering and projection, forwarded into the URL.</param>
+    /// <param name="options">Optional item filtering and projection, set as the URL's default query parameters.</param>
     /// <param name="expiresInSecs">Expiry of a signed URL in seconds; must be positive. Omit it for a URL that never expires.</param>
     /// <param name="format">The format served by the URL (<c>null</c> for <see cref="DownloadItemsFormat.Json"/>).</param>
     /// <param name="cancellationToken">A token to cancel the request.</param>

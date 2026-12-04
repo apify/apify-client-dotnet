@@ -49,7 +49,7 @@ public sealed class RecordedRequest
 /// </summary>
 public sealed class MockTransport : IHttpTransport
 {
-    private sealed record QueueEntry(bool IsError, bool Timeout, int Status, string Body, IReadOnlyDictionary<string, string>? Headers);
+    private sealed record QueueEntry(bool IsError, bool Timeout, int Status, string Body, IReadOnlyDictionary<string, string>? Headers, bool BreaksAfterBody = false);
 
     private readonly Queue<QueueEntry> _queue = new();
     private readonly object _lock = new();
@@ -75,6 +75,13 @@ public sealed class MockTransport : IHttpTransport
     public MockTransport QueueResponse(int status, string body = "", IReadOnlyDictionary<string, string>? headers = null)
     {
         _queue.Enqueue(new QueueEntry(false, false, status, body, headers));
+        return this;
+    }
+
+    /// <summary>Queues a 200 whose body stream delivers <paramref name="body"/> and then fails with an <see cref="System.IO.IOException"/>, like a cut connection.</summary>
+    public MockTransport QueueStreamBrokenAfter(string body)
+    {
+        _queue.Enqueue(new QueueEntry(false, false, 200, body, null, BreaksAfterBody: true));
         return this;
     }
 
@@ -154,7 +161,9 @@ public sealed class MockTransport : IHttpTransport
 
             var response = new HttpResponseMessage((HttpStatusCode)entry.Status)
             {
-                Content = new StringContent(entry.Body),
+                Content = entry.BreaksAfterBody
+                    ? new StreamContent(new BrokenStream(System.Text.Encoding.UTF8.GetBytes(entry.Body)))
+                    : new StringContent(entry.Body),
             };
             if (entry.Headers is not null)
             {
@@ -176,6 +185,50 @@ public sealed class MockTransport : IHttpTransport
                 _inFlight--;
             }
         }
+    }
+
+    /// <summary>A read-only stream that serves its bytes and then throws an <see cref="System.IO.IOException"/>.</summary>
+    private sealed class BrokenStream : System.IO.Stream
+    {
+        private readonly System.IO.MemoryStream _inner;
+
+        public BrokenStream(byte[] bytes) => _inner = new System.IO.MemoryStream(bytes);
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var read = _inner.Read(buffer, offset, count);
+            return read > 0 ? read : throw new System.IO.IOException("mock connection cut");
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var read = _inner.Read(buffer.Span);
+            return read > 0 ? new ValueTask<int>(read) : throw new System.IO.IOException("mock connection cut");
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, System.IO.SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     /// <summary>Decompresses a request body per its <c>Content-Encoding</c> (<c>br</c>/<c>gzip</c>), or returns it unchanged.</summary>

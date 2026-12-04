@@ -8,7 +8,7 @@ using Apify.Client.Options;
 
 namespace Apify.Client.Resources;
 
-/// <summary>A client for browsing the Apify Store (<c>GET /v2/store</c>).</summary>
+/// <summary>A client for browsing and searching Apify Store (<c>GET /v2/store</c>).</summary>
 public sealed class StoreCollectionClient
 {
     private readonly ResourceContext _ctx;
@@ -18,7 +18,7 @@ public sealed class StoreCollectionClient
         _ctx = ResourceContext.Collection(http, baseUrl, "store");
     }
 
-    /// <summary>Returns a single page of Store Actors matching the options.</summary>
+    /// <summary>Returns a single page of Store Actors in Store order matching the options. To search by text, use <see cref="SearchAsync"/>.</summary>
     /// <param name="options">Optional listing filters and pagination.</param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     public Task<PaginationList<ActorStoreListItem>> ListAsync(StoreListOptions? options = null, CancellationToken cancellationToken = default)
@@ -40,6 +40,31 @@ public sealed class StoreCollectionClient
         var q = new QueryParams();
         options.AppendTo(q);
         return _ctx.IterateListAsync("", q, options.Offset ?? 0, options.Limit, options.IterationChunkSize(), static d => new ActorStoreListItem(d), RequestTier.Medium, cancellationToken);
+    }
+
+    /// <summary>
+    /// Searches the Store and returns the Actors that match the query best, ordered by relevance. The API answers a search with
+    /// a single page of at most 100 Actors, with no next page and no total number of matches, so a result holding as many Actors as
+    /// <see cref="StoreSearchResult.Limit"/> can be cut off. Narrow the query or use the filters. To go through the whole Store,
+    /// use <see cref="IterateAsync"/>.
+    /// </summary>
+    /// <param name="options">The query, the filters, and the number of results. <c>Search</c> is required.</param>
+    /// <param name="cancellationToken">A token to cancel the request.</param>
+    /// <exception cref="ArgumentException"><c>Search</c> is missing or empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><c>Limit</c> is zero or negative.</exception>
+    public async Task<StoreSearchResult> SearchAsync(StoreSearchOptions options, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentException.ThrowIfNullOrEmpty(options.Search, "Search");
+        if (options.Limit is { } limit)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit, "Limit");
+        }
+
+        var q = new QueryParams();
+        options.AppendTo(q);
+        var response = await _ctx.GetResourceRequiredAsync("", q, RequestTier.Medium, cancellationToken).ConfigureAwait(false);
+        return StoreSearchResult.FromData(response);
     }
 
     /// <summary>

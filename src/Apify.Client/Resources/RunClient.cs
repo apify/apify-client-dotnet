@@ -382,7 +382,7 @@ public sealed class RunClient
     public LogClient Log() => LogClient.Nested(_http, _ctx.SubUrl(""), _ctx.BaseParams, _ctx.RequestTimeout);
 
     /// <summary>
-    /// Opens a live stream of the run's raw log bytes; the caller disposes it. Prefer <see cref="GetStreamedLog"/> to
+    /// Opens a live stream of the run's raw log bytes; the caller disposes it. Prefer <see cref="GetStreamedLog(Action{string}, bool)"/> to
     /// redirect the log to a sink.
     /// </summary>
     /// <param name="cancellationToken">A token to cancel the request.</param>
@@ -404,9 +404,21 @@ public sealed class RunClient
     /// </param>
     /// <param name="fromStart">
     /// If <c>true</c> (default), redirect the whole log; if <c>false</c>, skip messages older than the moment of this call.
+    /// To continue from a given time, use <see cref="GetStreamedLog(Action{string}, DateTimeOffset?)"/>.
     /// </param>
     public StreamedLog GetStreamedLog(Action<string> toLog, bool fromStart = true)
-        => new(Log(), toLog, fromStart);
+        => new(Log(), toLog, fromStart ? null : DateTimeOffset.UtcNow);
+
+    /// <summary>
+    /// Creates a <see cref="StreamedLog"/> like <see cref="GetStreamedLog(Action{string}, bool)"/>, redirecting only the
+    /// messages logged at <paramref name="since"/> or later. Redirecting only the recent messages suits long-running Actors,
+    /// such as Server Actors. If the log stream is cut off while the run goes on, it is reopened and the redirection continues
+    /// after the last redirected message (<see cref="StreamedLog.LastRedirectedAt"/>).
+    /// </summary>
+    /// <param name="toLog">The sink for each complete message, used as it is (see the other overload).</param>
+    /// <param name="since">The time from which to redirect; <c>null</c> redirects the whole log.</param>
+    public StreamedLog GetStreamedLog(Action<string> toLog, DateTimeOffset? since)
+        => new(Log(), toLog, since);
 
     /// <summary>
     /// Returns this client with the timeout of every subsequent call set to <paramref name="timeout"/>, overriding the

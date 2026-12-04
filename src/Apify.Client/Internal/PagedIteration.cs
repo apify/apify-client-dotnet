@@ -29,7 +29,7 @@ internal static class PagedIteration
     /// <param name="totalLimit">The most items (or rows, see <paramref name="limitCountsRows"/>) across all pages, or <c>null</c>/<c>0</c> for no cap.</param>
     /// <param name="limitCountsRows">
     /// Whether <paramref name="totalLimit"/> counts the rows scanned (dataset items) rather than the items returned
-    /// (listings, where the API can scan more rows than it returns, such as the Store dropping Actors the caller cannot run).
+    /// (listings, where the API can scan more rows than it returns, such as the Store dropping Actors that are not safe to run automatically).
     /// </param>
     /// <param name="chunkSize">The most rows to request per call, or <c>null</c> for the API default.</param>
     /// <param name="fetchPage">Fetches one page given its offset and limit (<c>null</c> limit: leave it out).</param>
