@@ -64,8 +64,8 @@ public sealed class UserClient
     /// <summary>Updates the user's account limits.</summary>
     /// <param name="newLimits">
     /// Any JSON-serializable limits object with either or both of <c>maxMonthlyUsageUsd</c> (the hard limit on the monthly
-    /// platform usage in USD) and <c>dataRetentionDays</c> (how long unnamed storages and Actor runs are kept, see
-    /// https://docs.apify.com/storage#data-retention).
+    /// platform usage in USD) and <c>dataRetentionDays</c> (how long unnamed storages and Actor runs are kept; see
+    /// <see href="https://docs.apify.com/storage#data-retention"/>).
     /// </param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     public async Task UpdateLimitsAsync(object newLimits, CancellationToken cancellationToken = default)
