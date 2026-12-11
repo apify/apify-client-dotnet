@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Text.Json.Nodes;
@@ -37,10 +39,13 @@ public sealed class ScheduleClient
     /// <param name="cancellationToken">A token to cancel the request.</param>
     public Task DeleteAsync(CancellationToken cancellationToken = default) => _ctx.DeleteResourceAsync("", RequestTier.Short, cancellationToken);
 
-    /// <summary>Fetches the schedule's invocation log as text. Throws if the schedule does not exist, as in the reference client.</summary>
+    /// <summary>Fetches the schedule's invocation log, one entry per invocation (up to 1000). Throws if the schedule does not exist.</summary>
     /// <param name="cancellationToken">A token to cancel the request.</param>
-    public Task<string> GetLogAsync(CancellationToken cancellationToken = default)
-        => _ctx.GetRawRequiredAsync("log", new QueryParams(), RequestTier.Medium, cancellationToken);
+    public async Task<IReadOnlyList<ScheduleLogEntry>> GetLogAsync(CancellationToken cancellationToken = default)
+    {
+        var data = await _ctx.GetDataArrayRequiredAsync("log", new QueryParams(), RequestTier.Medium, cancellationToken).ConfigureAwait(false);
+        return data.OfType<JsonObject>().Select(entry => new ScheduleLogEntry(entry)).ToList();
+    }
 
     /// <summary>
     /// Returns this client with the timeout of every subsequent call set to <paramref name="timeout"/>, overriding the

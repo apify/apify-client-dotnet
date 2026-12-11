@@ -62,7 +62,12 @@ public sealed class UserClient
     }
 
     /// <summary>Updates the user's account limits.</summary>
-    /// <param name="newLimits">Any JSON-serializable limits object.</param>
+    /// <param name="newLimits">
+    /// Any JSON-serializable limits object with <c>maxMonthlyUsageUsd</c> (the hard limit on the monthly platform usage
+    /// in USD, which prevents an accidental overage) and <c>dataRetentionDays</c> (how long unnamed storages and Actor
+    /// runs are kept; on the Free plan the 10 most recent runs are kept for up to 4 months, and paid plans can keep data
+    /// for longer or limit it).
+    /// </param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     public async Task UpdateLimitsAsync(object newLimits, CancellationToken cancellationToken = default)
     {

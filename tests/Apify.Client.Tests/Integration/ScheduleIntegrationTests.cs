@@ -45,8 +45,10 @@ public sealed class ScheduleIntegrationTests : IntegrationTestBase
             Assert.NotNull(await schedule.GetAsync());
             var updated = await schedule.UpdateAsync(new { cronExpression = "0 12 * * *" });
             Assert.Equal("0 12 * * *", updated.CronExpression);
-            // A fresh schedule may have no log yet (null), which is a valid result — we only assert the call succeeds.
-            await schedule.GetLogAsync();
+            // A fresh schedule may have no invocations yet, so the log can be empty.
+            var log = await schedule.GetLogAsync();
+            Assert.NotNull(log);
+            Assert.All(log, entry => Assert.False(string.IsNullOrEmpty(entry.Message)));
         }
         finally
         {
