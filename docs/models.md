@@ -325,6 +325,14 @@ The aggregate result of a batch add-requests operation.
 | `Description` | `string?` | The schedule's description, if set. |
 | `UiState` | `JsonObject?` | State of the Console's schedule editor; `null` once an API update changed the cron expression or timezone and the state was dropped. |
 
+## `ScheduleLogEntry`
+
+| Property | Type | Description |
+|---|---|---|
+| `Message` | `string?` | What happened, for example `Schedule invoked` or the reason an invocation failed. |
+| `Level` | `string?` | The log level, for example `INFO` or `ERROR`. |
+| `CreatedAt` | `string?` | When the invocation happened (ISO 8601 date-time). |
+
 ## `Webhook`
 
 | Property | Type | Description |

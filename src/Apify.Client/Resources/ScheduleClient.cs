@@ -39,7 +39,7 @@ public sealed class ScheduleClient
     /// <param name="cancellationToken">A token to cancel the request.</param>
     public Task DeleteAsync(CancellationToken cancellationToken = default) => _ctx.DeleteResourceAsync("", RequestTier.Short, cancellationToken);
 
-    /// <summary>Fetches the schedule's invocation log, one entry per invocation (up to 1000). Throws if the schedule does not exist.</summary>
+    /// <summary>Fetches the schedule's invocation log, one entry per invocation (up to 1,000). Throws if the schedule does not exist.</summary>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     public async Task<IReadOnlyList<ScheduleLogEntry>> GetLogAsync(CancellationToken cancellationToken = default)
     {

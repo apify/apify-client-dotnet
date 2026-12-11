@@ -2,10 +2,9 @@
 
 ## 0.12.0
 
-- Updated to the Apify OpenAPI specification `v2-2026-12-11T101351Z`. The embedded response schemas only carry the new
-  version. The specification changes are documentation updates and narrower 401 error types.
+- Updated to the Apify OpenAPI specification `v2-2026-12-11T101351Z`.
 - **Breaking:** `ScheduleClient.GetLogAsync` returns `IReadOnlyList<ScheduleLogEntry>` (`Message`, `Level`, `CreatedAt`)
-  instead of the raw response text, as the specification defines the log as a list of entries.
+  instead of the raw response text.
 - Documented `maxMonthlyUsageUsd` and `dataRetentionDays` for `UserClient.UpdateLimitsAsync`.
 
 ## 0.11.0
