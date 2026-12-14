@@ -42,6 +42,13 @@ internal static class ResponseReader
         return UnwrapData(response, body) as JsonObject ?? throw Invalid(response, body, "the response's `data` is not an object");
     }
 
+    /// <summary>Reads a <c>data</c>-enveloped body whose <c>data</c> must be an array.</summary>
+    public static async Task<JsonArray> ReadDataArrayAsync(this HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        return UnwrapData(response, body) as JsonArray ?? throw Invalid(response, body, "the response's `data` is not an array");
+    }
+
     /// <summary>Parses an enveloped body, validates it against the operation's schema and returns its non-null <c>data</c>.</summary>
     private static JsonNode UnwrapData(HttpResponseMessage response, string body)
     {

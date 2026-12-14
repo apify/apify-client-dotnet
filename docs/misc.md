@@ -61,7 +61,9 @@ foreach (var item in result.Items)
   `ToJsonObject()`.
 - `MonthlyUsageAsync(string? date = null)` → `JsonObject` (`date` is `YYYY-MM-DD`, and `null` reports the
   current month).
-- `LimitsAsync()` → `JsonObject` / `UpdateLimitsAsync(object newLimits)`.
+- `LimitsAsync()` → `JsonObject` / `UpdateLimitsAsync(object newLimits)`. The update takes either or both of
+  `maxMonthlyUsageUsd` (the hard limit on the monthly platform usage in USD) and `dataRetentionDays` (how long
+  unnamed storages and Actor runs are kept; see [Data retention](https://docs.apify.com/storage#data-retention)).
 
 The usage and limits methods work on `Me()` and on `User(id)` with the account's ID or username, but only for
 your own account or the organization your API token belongs to. API tokens with limited permissions cannot

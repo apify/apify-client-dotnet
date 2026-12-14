@@ -362,6 +362,14 @@ internal sealed class ResourceContext
         return await response.ReadDataObjectAsync(ct).ConfigureAwait(false);
     }
 
+    /// <summary>GET a <c>data</c> array, propagating a 404.</summary>
+    public async Task<JsonArray> GetDataArrayRequiredAsync(string subPath, QueryParams p, RequestTier tier, CancellationToken ct)
+    {
+        var url = MergedParams(p).ApplyToUrl(SubUrl(subPath));
+        using var response = await Http.CallAsync(HttpMethod.Get, url, timeout: _requestTimeout, tier: tier, cancellationToken: ct).ConfigureAwait(false);
+        return await response.ReadDataArrayAsync(ct).ConfigureAwait(false);
+    }
+
     /// <summary>GET the raw response body as bytes; <c>null</c> on 404.</summary>
     public async Task<byte[]?> GetRawBytesAsync(string subPath, QueryParams p, RequestTier tier, CancellationToken ct)
     {
