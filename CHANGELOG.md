@@ -2,7 +2,7 @@
 
 ## 0.12.0
 
-- Updated to the Apify OpenAPI specification `v2-2026-12-11T101351Z`.
+- Updated to the Apify OpenAPI specification `v2-2026-12-11T143942Z`.
 - **Breaking:** `ScheduleClient.GetLogAsync` returns `IReadOnlyList<ScheduleLogEntry>` (`Message`, `Level`, `CreatedAt`)
   instead of the raw response text.
 - Documented `maxMonthlyUsageUsd` and `dataRetentionDays` for `UserClient.UpdateLimitsAsync`.
