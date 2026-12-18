@@ -39,9 +39,9 @@ Base class for every JSON-backed model below.
 | `Title` | `string?` | Human-readable title. |
 | `Description` | `string?` | Free-text description. |
 | `IsPublic` | `bool?` | Whether the Actor is published publicly in the Apify Store. |
-| `IsListed` | `bool?` | Whether the Actor is listed in the Apify Store; `null` while the listing is pending. |
-| `ListedAt` | `string?` | ISO 8601 time the Actor was last listed in the Store. Delisting does not clear it. |
-| `DelistedAt` | `string?` | ISO 8601 time the Actor was last delisted from the Store. Listing again does not clear it. |
+| `IsListed` | `bool?` | Whether the Actor is listed in Apify Store; `null` while the listing is pending. |
+| `ListedAt` | `string?` | ISO 8601 time the Actor was last listed in Apify Store. Delisting does not clear it. |
+| `DelistedAt` | `string?` | ISO 8601 time the Actor was last delisted from Apify Store. Listing again does not clear it. |
 | `CreatedAt` | `string?` | ISO 8601 creation timestamp. |
 | `ModifiedAt` | `string?` | ISO 8601 last-modification timestamp. |
 | `StandbyUrl` | `string?` | URL of the Actor's server when it is a Server Actor (see [`ActorServerClient`](actors.md#server-actors-clientactoridserver)); `null` otherwise. |
@@ -80,7 +80,7 @@ Base class for every JSON-backed model below.
 | `FinishedAt` | `string?` | ISO 8601 finish timestamp (`null` while building). |
 | `BuildNumber` | `string?` | The semantic build number. |
 | `ImageDigest` | `string?` | Digest of the built Docker image manifest (no `sha256:` prefix); compare two builds' digests to tell whether their image contents differ. |
-| `Changelog` | `string?` | The changelog the Actor's source provided for the build. |
+| `Changelog` | `string?` | The changelog the Actor's source provided for the build. Deprecated by the API: use `ActorDefinition["changelog"]` instead. |
 | `ExitCode` | `long?` | Exit code of the build process (`0` on success); absent while building. |
 | `GitBranchName` | `string?` | Git branch the build's source was taken from, for Git-based sources. |
 | `GitCommitId` | `string?` | Git commit the build's source was taken from, for Git-based sources. |
