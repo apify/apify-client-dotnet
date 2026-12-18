@@ -123,12 +123,13 @@ public sealed class ModelAccessorTests
     }
 
     [Fact]
-    public void ActorWithPendingListingHasNoListingState()
+    public void ActorWithPendingListingHasNullIsListedAndKeepsListedAt()
     {
-        var actor = new Actor(JsonNode.Parse("{\"isListed\":null}")!.AsObject());
+        var actor = new Actor(JsonNode.Parse(
+            "{\"isListed\":null,\"listedAt\":\"2026-03-02T10:15:00.000Z\"}")!.AsObject());
 
         Assert.Null(actor.IsListed);
-        Assert.Null(actor.ListedAt);
+        Assert.Equal("2026-03-02T10:15:00.000Z", actor.ListedAt);
     }
 
     [Fact]
