@@ -43,7 +43,10 @@ public sealed class Build : ApifyResource
     /// <summary>Whether the build has reached a terminal status.</summary>
     public bool IsTerminal => Statuses.IsTerminal(Status);
 
-    /// <summary>The changelog the Actor's source provided for this build, if any.</summary>
+    /// <summary>
+    /// The changelog the Actor's source provided for this build, if any. Deprecated by the API: use the
+    /// <c>changelog</c> of <see cref="ActorDefinition"/> instead.
+    /// </summary>
     public string? Changelog => GetString("changelog");
 
     /// <summary>The exit code of the build process (<c>0</c> for a successful build); absent while still building.</summary>

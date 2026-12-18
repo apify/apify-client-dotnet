@@ -39,6 +39,9 @@ Base class for every JSON-backed model below.
 | `Title` | `string?` | Human-readable title. |
 | `Description` | `string?` | Free-text description. |
 | `IsPublic` | `bool?` | Whether the Actor is published publicly in the Apify Store. |
+| `IsListed` | `bool?` | Whether the Actor is listed in the Apify Store; `null` while the listing is pending. |
+| `ListedAt` | `string?` | ISO 8601 time the Actor was last listed in the Store. Delisting does not clear it. |
+| `DelistedAt` | `string?` | ISO 8601 time the Actor was last delisted from the Store. Listing again does not clear it. |
 | `CreatedAt` | `string?` | ISO 8601 creation timestamp. |
 | `ModifiedAt` | `string?` | ISO 8601 last-modification timestamp. |
 | `StandbyUrl` | `string?` | URL of the Actor's server when it is a Server Actor (see [`ActorServerClient`](actors.md#server-actors-clientactoridserver)); `null` otherwise. |
