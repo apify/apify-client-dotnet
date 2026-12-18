@@ -33,6 +33,19 @@ public sealed class Actor : ApifyResource
     /// <summary>Whether the Actor is publicly available in Apify Store.</summary>
     public bool? IsPublic => GetBool("isPublic");
 
+    /// <summary>Whether the Actor is listed in Apify Store; <c>null</c> while the listing is pending.</summary>
+    public bool? IsListed => GetBool("isListed");
+
+    /// <summary>
+    /// When the Actor was last listed in Apify Store (ISO 8601). Delisting the Actor does not clear this value.
+    /// </summary>
+    public string? ListedAt => GetString("listedAt");
+
+    /// <summary>
+    /// When the Actor was last delisted from Apify Store (ISO 8601). Listing the Actor again does not clear this value.
+    /// </summary>
+    public string? DelistedAt => GetString("delistedAt");
+
     /// <summary>When the Actor was created (ISO 8601).</summary>
     public string? CreatedAt => GetString("createdAt");
 

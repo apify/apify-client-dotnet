@@ -112,6 +112,27 @@ public sealed class ModelAccessorTests
     }
 
     [Fact]
+    public void ActorExposesItsStoreListingState()
+    {
+        var actor = new Actor(JsonNode.Parse(
+            "{\"isListed\":true,\"listedAt\":\"2026-03-02T10:15:00.000Z\",\"delistedAt\":null}")!.AsObject());
+
+        Assert.True(actor.IsListed);
+        Assert.Equal("2026-03-02T10:15:00.000Z", actor.ListedAt);
+        Assert.Null(actor.DelistedAt);
+    }
+
+    [Fact]
+    public void ActorWithPendingListingHasNullIsListedAndKeepsListedAt()
+    {
+        var actor = new Actor(JsonNode.Parse(
+            "{\"isListed\":null,\"listedAt\":\"2026-03-02T10:15:00.000Z\"}")!.AsObject());
+
+        Assert.Null(actor.IsListed);
+        Assert.Equal("2026-03-02T10:15:00.000Z", actor.ListedAt);
+    }
+
+    [Fact]
     public void ActorWithoutServerSettingsHasNone()
     {
         var actor = new Actor(JsonNode.Parse("{\"standbyUrl\":null}")!.AsObject());
