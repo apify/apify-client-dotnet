@@ -20,5 +20,5 @@ public static class ApifyClientVersion
     /// The version of the Apify OpenAPI specification this client was generated and verified against.
     /// Corresponds to the <c>info.version</c> field of the Apify OpenAPI document.
     /// </summary>
-    public const string ApiSpecVersion = "v2-2026-12-17T150442Z";
+    public const string ApiSpecVersion = "v2-2026-12-18T135643Z";
 }

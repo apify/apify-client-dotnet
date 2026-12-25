@@ -2,7 +2,7 @@
 
 ## 0.13.0
 
-- Updated to the Apify OpenAPI specification `v2-2026-12-17T150442Z`.
+- Updated to the Apify OpenAPI specification `v2-2026-12-18T135643Z`.
 - Added `Actor.IsListed`, `ListedAt`, and `DelistedAt` for the Apify Store listing state.
 - Documented that `Build.Changelog` is deprecated in favor of the `changelog` of `Build.ActorDefinition`.
 
